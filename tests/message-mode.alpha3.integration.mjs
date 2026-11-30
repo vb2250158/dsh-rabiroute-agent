@@ -1,4 +1,4 @@
-// DSH_SOURCE_ROOT names the rc.3 source checkout whose public services are exercised.
+// DSH_SOURCE_ROOT names the alpha.3 source checkout whose public services are exercised.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { build } from 'esbuild'
@@ -7,21 +7,21 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const sourceRoot = process.env.DSH_SOURCE_ROOT
-if (!sourceRoot) throw new Error('DSH_SOURCE_ROOT must name the rc.3 source checkout.')
+if (!sourceRoot) throw new Error('DSH_SOURCE_ROOT must name the alpha.3 source checkout.')
 await mkdir('.tmp-tests', { recursive: true })
-const output = resolve('.tmp-tests/preset-rc3.mjs')
-await build({ stdin: { contents: `export { Context } from '@deepseek-ai/cordis'; export { default as SystemPrompt } from '@deepseek-ai/dsh-system-prompt'; export { default as Tools } from '@deepseek-ai/dsh-tools'; export * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'; export { createScope, bindScopeParent, scopeTarget } from '@deepseek-ai/dsh-scope'; export * as message from './lib/message-mode.js'; export * as assistant from './lib/assistant-mode.js'; export { rabiAssistantPreset } from './lib/assistant-preset.js'; export { RABIROUTE_AGENT_TOOL_NAMES, internals } from './lib/index.js';`, resolveDir: process.cwd(), loader: 'ts' }, outfile: output, tsconfig: resolve(sourceRoot, 'tsconfig.base.json'), bundle: true, platform: 'node', format: 'esm', target: 'es2022' })
-const { Context, SystemPrompt, Tools, NativeExecutor, createScope, bindScopeParent, scopeTarget, message, assistant, rabiAssistantPreset, RABIROUTE_AGENT_TOOL_NAMES, internals } = await import(pathToFileURL(output))
+const output = resolve('.tmp-tests/preset-alpha3.mjs')
+await build({ stdin: { contents: `export { default as SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'; export { Context } from '@deepseek-ai/cordis'; export { default as SystemPrompt } from '@deepseek-ai/dsh-system-prompt'; export { default as Tools } from '@deepseek-ai/dsh-tools'; export * as NativeRegistry from '@deepseek-ai/dsh-tool-registry-native'; export { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'; export { createScope, bindScopeParent, scopeTarget } from '@deepseek-ai/dsh-scope'; export * as message from './lib/message-mode.js'; export * as assistant from './lib/assistant-mode.js'; export { rabiAssistantPreset } from './lib/assistant-preset.js'; export { RABIROUTE_AGENT_TOOL_NAMES, internals } from './lib/index.js';`, resolveDir: process.cwd(), loader: 'ts' }, outfile: output, tsconfig: resolve(sourceRoot, 'tsconfig.base.json'), bundle: true, platform: 'node', format: 'esm', target: 'es2022' })
+const { SessionProjectionRegistry, Context, SystemPrompt, Tools, NativeRegistry, PtcToolRegistry, createScope, bindScopeParent, scopeTarget, message, assistant, rabiAssistantPreset, RABIROUTE_AGENT_TOOL_NAMES, internals } = await import(pathToFileURL(output))
 
 for (const [label, mode, names] of [['message', message, RABIROUTE_AGENT_TOOL_NAMES], ['assistant', assistant, assistant.RABI_ASSISTANT_TOOL_NAMES]]) {
-  test(`real rc.3 ${label} preset uses native execution and keeps scoped restrictions and final guards`, async () => {
+  test(`real alpha.3 ${label} preset uses native execution and keeps scoped restrictions and final guards`, async () => {
     const ctx = new Context()
     try {
+      await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(Tools)
       ctx.provide('subagents', { resolveMaxDepth: () => 1, startActivation: async () => { throw new Error('No child execution in catalog fixture') } })
-      // Another preset's executor must not override this preset's explicit selection.
-      await ctx.plugin(Object.assign(inner => inner.tools.setExecutor({ describe: () => ({ schemas: [] }), execute: () => { throw new Error('sibling executor must not run') } }), { inject: ['tools'] }))
+      await ctx.plugin({ inject: ['tools'], apply(inner) { inner.tools.setRoot(new PtcToolRegistry(inner, { name: 'run_code' })) } })
       let preset, child
       const events = []
       const presetKey = { id: 'preset' }, agent = { id: 'agent', session: { id: 'test-session', header: { cwd: 'C:/fixture' }, snapshotEvents: () => events, append: (type, data) => events.push({ type, data }) } }
@@ -38,11 +38,11 @@ for (const [label, mode, names] of [['message', message, RABIROUTE_AGENT_TOOL_NA
         },
       })) ctx.tools.register(tool)
       for (const name of [...names.filter(name => !RABIROUTE_AGENT_TOOL_NAMES.includes(name)), 'read_file']) ctx.tools.register(definition(name))
-      const nativeRow = rabiAssistantPreset.plugins.find(row => row.name === '@deepseek-ai/dsh-tool-executor-native')
-      await preset.ctx.plugin(NativeExecutor)
+      const nativeRow = rabiAssistantPreset.plugins.find(row => row.name === '@deepseek-ai/dsh-tool-registry-native')
+      await preset.ctx.plugin(NativeRegistry)
       const modeFiber = preset.ctx.plugin(mode)
       await modeFiber
-      assert.ok(nativeRow, 'portable preset must select its native executor explicitly')
+      assert.ok(nativeRow, 'portable preset must select a native registry')
       await ctx.serial(scopeTarget(agent, agent), 'agent/created', { agent, source: 'startup' })
       const assembled = await ctx.systemPrompt.assemble({ scope: agent, agent })
       assert.deepEqual(assembled.tools.map(tool => tool.name).sort(), [...names].sort())
@@ -56,7 +56,7 @@ for (const [label, mode, names] of [['message', message, RABIROUTE_AGENT_TOOL_NA
       child.ctx.on('tools/pre-execute', () => Promise.resolve({ kind: 'allow' }), { prepend: true })
       assert.equal((await run('late_scoped')).isError, true)
       assert.equal(forbidden, 0)
-      assert.deepEqual(ctx.tools.schemas().map(tool => tool.name).sort(), [...names, 'read_file'].sort())
+      assert.deepEqual(ctx.tools.getAll().map(tool => tool.name), ['run_code'])
       await modeFiber.dispose()
       assert.equal((await run('late_scoped')).isError, false)
       assert.equal(forbidden, 1)

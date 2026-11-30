@@ -1,5 +1,5 @@
-- id: native-tool-executor
-  name: '@deepseek-ai/dsh-tool-executor-native'
+- id: tool-registry-native
+  name: '@deepseek-ai/dsh-tool-registry-native'
 
 - id: persona
   name: '@deepseek-ai/dsh-persona'

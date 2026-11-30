@@ -14,7 +14,8 @@ const { default: LocalAttachmentStore } = hostRoot ? await import(pathToFileURL(
 const { Context } = hostRoot ? await import(pathToFileURL(hostRoot + '/@deepseek-ai/cordis/lib/index.js')) : {}
 const { default: SystemPrompt } = hostRoot ? await import(pathToFileURL(hostRoot + '/@deepseek-ai/dsh-system-prompt/lib/index.js')) : {}
 const { default: Tools } = hostRoot ? await import(pathToFileURL(hostRoot + '/@deepseek-ai/dsh-tools/lib/index.js')) : {}
-const NativeExecutor = hostRoot ? await import(pathToFileURL(hostRoot + '/@deepseek-ai/dsh-tool-executor-native/lib/index.js')) : {}
+const { default: SessionProjectionRegistry } = hostRoot ? await import(pathToFileURL(hostRoot + '/@deepseek-ai/dsh-session-projection/lib/index.js')) : {}
+const NativeRegistry = hostRoot ? await import(pathToFileURL(hostRoot + '/@deepseek-ai/dsh-tool-registry-native/lib/index.js')) : {}
 const requireHost = hostRoot ? createRequire(hostRoot + '/@deepseek-ai/dsh-attachment-local/package.json') : undefined
 const sharp = requireHost?.('sharp')
 const png = hostRoot ? await sharp({ create: { width: 3, height: 2, channels: 4, background: '#2266aa' } }).png().toBuffer() : undefined
@@ -62,9 +63,10 @@ test('official host registers media unions and native execution returns the imag
   const definition = tool(host.base, { resolveAttachments: () => store, resolveLlm: () => llm })
   const context = new Context()
   t.after(() => context.fiber.dispose())
+  await context.plugin(SessionProjectionRegistry)
   await context.plugin(SystemPrompt)
   await context.plugin(Tools)
-  await context.plugin(NativeExecutor)
+  await context.plugin(NativeRegistry)
   const sourceSchema = definition.output.schema.properties.media.items.properties.source
   assert.equal(sourceSchema.oneOf.length, 2)
   const unsupported = structuredClone(definition.output.schema)
@@ -376,7 +378,7 @@ test('exact model request preview dimensions drive view coordinates while host a
   const route = { ...llm, imageRequestTarget(provider, model, ref) {
     targets++; assert.equal(provider, 'routed'); assert.equal(model, 'exact-model');
     assert.deepEqual([ref.width, ref.height], [1024, 576]);
-    return { width: 512, height: 512, maxBytes: 1000000 };
+    return { width: 512, height: 512, maxImageBytes: 1000000, imageTargetBytes: 1000000 };
   } };
   const attachments = {
     saveImages: async inputs => { saves++; return store.saveImages(inputs); },
@@ -385,13 +387,13 @@ test('exact model request preview dimensions drive view coordinates while host a
   const execution = exec(); execution.agent.session.requestHeader = () => ({ config: { provider: 'routed', model: 'exact-model' } });
   const result = await prepareManagerMedia(receipt, execution, { resolveAttachments: () => attachments, resolveLlm: () => route });
   const item = result.media[0], compact = JSON.parse(result.body).data.capture;
-  assert.deepEqual([item.width, item.height], [512, 288]);
+  assert.deepEqual([item.width, item.height], [512, 288], item.reason);
   assert.deepEqual(item.source.imageView, { width: 512, height: 288 });
   assert.deepEqual(compact.source, item.source);
   assert.deepEqual([item.attachment.width, item.attachment.height], [1024, 576]);
   assert.equal(item.source.width, 1920); assert.equal(item.source.height, 1080);
   assert.equal(item.transform.scaleX, 0.5 * 512 / 1920);
-  const repeated = await store.readImageRequest(item.attachment, { width: 512, height: 512, maxBytes: 1000000 });
+  const repeated = await store.readImageRequest(item.attachment, { width: 512, height: 512, maxImageBytes: 1000000, imageTargetBytes: 1000000 });
   assert.deepEqual([repeated.width, repeated.height], [512, 288]);
   assert.deepEqual([targets, saves, reads], [1, 1, 1]);
 });
@@ -418,12 +420,12 @@ test('preview failure stays local to one image and retains its business result a
     if (ref.width === 3) throw Object.assign(new Error('fixture preview failed'), { code: 'FIXTURE_PREVIEW_FAILURE' });
     return store.readImageRequest(ref, target, abort);
   } };
-  const route = { ...llm, imageRequestTarget: (_provider, _model, ref) => ({ width: ref.width, height: ref.height, maxBytes: 1000000 }) };
+  const route = { ...llm, imageRequestTarget: (_provider, _model, ref) => ({ width: ref.width, height: ref.height, maxImageBytes: 1000000, imageTargetBytes: 1000000 }) };
   const result = await prepareManagerMedia(receipt, exec(), { resolveAttachments: () => attachments, resolveLlm: () => route });
   assert.equal(result.ok, true); assert.equal(result.uncertain, false);
   assert.equal(JSON.parse(result.body).actionExecuted, true);
   assert.equal(result.media[0].status, 'unavailable'); assert.equal(result.media[0].reason, 'FIXTURE_PREVIEW_FAILURE');
-  assert.equal(result.media[1].status, 'prepared'); assert.ok(result.media[1].attachment);
+  assert.equal(result.media[1].status, 'prepared', result.media[1].reason); assert.ok(result.media[1].attachment);
 });
 
 test('optional LLM service, missing current route and official NO_ADAPTER use saved attachment dimensions', async t => {

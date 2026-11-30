@@ -17,7 +17,7 @@ test('installed plugin registers a portable Rabi assistant preset and owns its d
   assert.equal(rows[0].id, 'rabi-assistant')
   assert.equal(rows[0].name, 'Rabi助手模式')
   assert.match(rows[0].description, /全部 Rabi 接口/)
-  assert.deepEqual(rows[0].plugins.map(row => row.name), ['@deepseek-ai/dsh-tool-executor-native', '@deepseek-ai/dsh-persona', '@deepseek-ai/dsh-tool-web', '@deepseek-ai/dsh-tool-subagent-control', 'cordis:group', 'dsh-rabiroute-agent/assistant-mode'])
+  assert.deepEqual(rows[0].plugins.map(row => row.name), ['@deepseek-ai/dsh-tool-registry-native', '@deepseek-ai/dsh-persona', '@deepseek-ai/dsh-tool-web', '@deepseek-ai/dsh-tool-subagent-control', 'cordis:group', 'dsh-rabiroute-agent/assistant-mode'])
   assert.deepEqual(rows[0].plugins[2].config, { search: true, fetch: true, searchTimeoutMs: 60000 })
   for (const effect of effects) (await effect)?.()
   assert.equal(rows.length, 0)
@@ -81,7 +81,7 @@ test('direct user input marks its reply step and can call Rabi without explicit 
     ['rabiroute_manager_api', { method: 'GET', path: '/api/search?q=fixture' }],
     ['rabiroute_manager_api', { method: 'POST', path: '/api/fixture' }],
     ['rabiroute_assistant_delegate', {}],
-  ]) for (const guard of guards) assert.equal(guard({ agent, toolSet: {}, name, arguments: args }), undefined)
+  ]) for (const guard of guards) assert.equal(guard({ agent, toolStep: {}, name, arguments: args }), undefined)
 })
 
 test('business delegation yields only on confirmed acceptance with a formal return path', () => {
@@ -181,9 +181,9 @@ test('new user steering takes precedence over a pending schedule repair', async 
   assert.deepEqual(admitted.messages, [user])
   assert.deepEqual(events.find(event => event.type === ASSISTANT_NATIVE_REPLY_EVENT)?.data, { turn: 1, step: 2 })
   assert.deepEqual(events.filter(event => event.type === 'rabiroute/assistant-schedule-reply').map(event => event.data.turn), [1])
-  assert.equal(guards[0]({ agent, toolSet: {}, name: 'rabiroute_manager_api' }), undefined)
+  assert.equal(guards[0]({ agent, toolStep: {}, name: 'rabiroute_manager_api' }), undefined)
   await enter(2, [user])
-  assert.equal(guards[0]({ agent, toolSet: {}, name: 'rabiroute_assistant_say', arguments: { text: '', staySilent: true } }), undefined)
+  assert.equal(guards[0]({ agent, toolStep: {}, name: 'rabiroute_assistant_say', arguments: { text: '', staySilent: true } }), undefined)
   const aborted = new AbortController()
   await enter(3, [trigger])
   aborted.abort()

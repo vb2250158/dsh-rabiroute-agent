@@ -32,13 +32,14 @@ test('assistant preset compacts before model requests, retains original history 
     ctx.loader.builtins.group = Group
     const plugins = [
       ['llm/llm', ''], ['core/session', ''], ['session/session-projection', ''],
-      ['core/system-prompt', ''], ['core/tools', ''], ['core/agent', ''],
+      ['core/system-prompt', ''], ['core/tools', ''], ['core/tool-registry-native', ''], ['core/agent', ''],
       ['interaction/commands', ''], ['core/agent-loop', ''], ['llm/token-meter', ''],
       ['web/web', ''], ['preset/agent-preset-registry', ''],
       ['fs/fs-local', ''], ['session/working-directory', ''], ['subagent/subagent', ''],
     ]
     for (const [path] of plugins) {
-      const plugin = (await load(`packages/${path}/lib/index.js`)).default
+      const module = await load(`packages/${path}/lib/index.js`)
+      const plugin = module.default ?? module
       await ctx.plugin(plugin, path === 'core/agent-loop' ? { agents: [] }
         : path === 'preset/agent-preset-registry' ? { default: 'rabi-assistant' } : {})
     }
@@ -47,7 +48,7 @@ test('assistant preset compacts before model requests, retains original history 
     for (const name of ['list_agents', 'send_message', 'interrupt_agent']) assert.equal(ctx.tools.get(name), undefined)
     const entries = structuredClone(rabiAssistantPreset.plugins)
     const native = {
-      '@deepseek-ai/dsh-tool-executor-native': 'core/tool-executor-native',
+      '@deepseek-ai/dsh-tool-registry-native': 'core/tool-registry-native',
       '@deepseek-ai/dsh-persona': 'preset/persona',
       '@deepseek-ai/dsh-tool-web': 'web/tool-web',
       '@deepseek-ai/dsh-tool-subagent-control': 'subagent/tool-subagent-control',

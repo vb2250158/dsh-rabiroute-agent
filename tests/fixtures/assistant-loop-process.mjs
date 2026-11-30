@@ -50,7 +50,7 @@ class Adapter extends LlmAdapter {
 }
 try {
   await ctx.plugin(Loader)
-  for (const path of ['llm/llm', 'core/session', 'session/session-projection', 'core/system-prompt', 'core/tools', 'core/tool-executor-native', 'core/agent', 'fs/fs-local', 'session/working-directory', 'web/web']) {
+  for (const path of ['llm/llm', 'core/session', 'session/session-projection', 'core/system-prompt', 'core/tools', 'core/tool-registry-native', 'core/agent', 'fs/fs-local', 'session/working-directory', 'web/web']) {
     const plugin = await load(`packages/${path}/lib/index.js`)
     await ctx.plugin(plugin.default ?? plugin)
   }

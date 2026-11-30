@@ -1,3 +1,7 @@
+## 0.14.4 (2026-11-30)
+
+- The assistant and message-processing presets use their own native tool registry on DSH 0.2.3-alpha.3. Preserve scoped tools, execution guards and direct replies.
+
 ## 0.14.3 (2026-11-25)
 
 - Show the native assistant stream in DS Bot when the user sends a direct message. The model can continue with tool calls in the same response. Preserve historical rendering, scheduled replies and explicit speech.
