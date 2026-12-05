@@ -180,7 +180,7 @@ Rabi owns synthesis and defaults; this plugin owns reply extraction, same-origin
 
 ## Automatic reply reading
 
-Since 0.13.15, the independent [Speech service enhancement plugin](https://github.com/vb2250158/dsh-speech-service) owns automatic reading preferences, Session observation and playback queues. This adapter retains manual playback and the public `/rabiroute/speech` synthesis endpoint. Rabi owns synthesis and voice configuration; no upstream DSH source changes are required.
+Since 0.13.15, the independent [Speech service enhancement plugin](https://github.com/vb2250158/dsh-speech-service) owns automatic reading preferences, Session observation and playback queues. Same-origin `GET /rabiroute/speech` lists the available TTS models from Rabi. `POST /rabiroute/speech` accepts an optional `model` ID and returns `model-unavailable` if that choice is no longer available. Omitting the ID uses the Rabi default, as manual playback from message actions does. Rabi owns synthesis and voice configuration.
 
 ## Official question card (0.6.2)
 

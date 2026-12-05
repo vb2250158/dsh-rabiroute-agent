@@ -8,11 +8,18 @@ import { resolveManagerBase } from '../src/connection.js'
 
 const input = { text: 'A reply', sessionId: 'session-one' }
 const status = { code: 0, data: { state: 'online', defaults: { tts: 'configured-provider' }, providers: { tts: [{ id: 'configured-provider', enabled: true, model: 'configured-default' }] } } }
+const model = { id: 'rabi/second-voice', name: 'Second voice', capability: 'tts', enabled: true, available: true }
+const catalog = { code: 0, data: { models: [
+  model, { ...model, id: 'asr', capability: 'asr' }, { ...model, id: 'disabled', enabled: false },
+  { ...model, id: 'unavailable', available: false },
+] } }
 function backend(reply = status, synth = () => new Response('RIFF0000WAVE', { headers: { 'content-type': 'audio/wav' } })) {
   const calls = []
   return { calls, resolveManagerBase: async () => 'http://rabi.test', fetch: async (url, init) => {
     calls.push({ url, init })
-    return url.endsWith('/status') ? Response.json(reply) : synth()
+    if (url.endsWith('/status')) return Response.json(reply)
+    if (url.endsWith('/models')) return Response.json(catalog)
+    return synth()
   } }
 }
 const play = dependencies => synthesizeRabiSpeech({}, input, new AbortController().signal, dependencies)
@@ -46,6 +53,15 @@ test('offline or missing default never sends synthesis', async () => {
     assert.equal(deps.calls.length, 1)
   }
 })
+test('a selected TTS model reaches synthesis and stale selections never fall back', async () => {
+  const deps = backend()
+  const signal = new AbortController().signal
+  assert.equal((await synthesizeRabiSpeech({}, { ...input, model: model.id }, signal, deps)).ok, true)
+  assert.equal(JSON.parse(deps.calls[1].init.body).model, model.id)
+  deps.calls.length = 0
+  assert.deepEqual(await synthesizeRabiSpeech({}, { ...input, model: 'unavailable' }, signal, deps), { ok: false, reason: 'model-unavailable' })
+  assert.deepEqual(deps.calls.map(call => call.url), ['http://rabi.test/api/speech/models'])
+})
 test('invalid text is rejected before discovery', async () => {
   for (const text of ['', ' ', 'x'.repeat(10001)]) {
     const deps = backend()
@@ -77,6 +93,12 @@ test('real HTTP adapter rejects malformed, oversized and cross-origin requests w
     assert.equal(response.status, expected)
   }
   assert.equal(deps.calls.length, 0)
+  const crossOriginCatalog = await fetch(url, { headers: { origin: 'http://evil.test' } })
+  assert.equal(crossOriginCatalog.status, 403)
+  assert.equal(deps.calls.length, 0)
+  const models = await fetch(url)
+  assert.deepEqual(await models.json(), { ok: true, models: [{ id: model.id, name: model.name }] })
+  assert.equal(models.headers.get('cache-control'), 'no-store')
   const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) })
   assert.equal(response.headers.get('content-type'), 'audio/wav')
   assert.equal(await response.text(), 'RIFF0000WAVE')

@@ -186,7 +186,7 @@ Rabi 拥有合成和默认配置；本插件仅适配指定回复取文、同源
 
 ## 自动朗读回复
 
-从 0.13.15 起，自动朗读的开关、会话观察与播放队列由独立的 [语音服务增强插件](https://github.com/vb2250158/dsh-speech-service) 持有。本插件保留手动朗读和公开合成接口 `/rabiroute/speech`，Rabi 继续拥有合成与音色配置；不再依赖对官方语音服务源码的改动。
+从 0.13.15 起，自动朗读的开关、会话观察与播放队列由独立的 [语音服务增强插件](https://github.com/vb2250158/dsh-speech-service) 持有。同源 `GET /rabiroute/speech` 返回 Rabi 目录中可用的 TTS 模型，`POST /rabiroute/speech` 接受可选的 `model` ID。显式选择须在目录中仍可用，否则返回 `model-unavailable`。省略时继续跟随 Rabi 默认设置，包括消息底部的手动朗读。Rabi 持有合成与音色配置。
 
 ## 官方提问卡强化（0.6.2）
 
