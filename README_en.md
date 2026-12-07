@@ -1,5 +1,7 @@
 [简体中文](README.md)
 
+Version `0.14.6` supports DSH `0.2.3-alpha.4` source Web.
+
 Ordinary requests require Manager `health.live=true` and a `healthy` or `degraded` state. `requiredReady` describes declared capability readiness. Each endpoint checks the capabilities needed for its operation.
 
 ## Manager image results
@@ -55,7 +57,7 @@ Local direct receipts omit identities that were not queried. Tool output schemas
 
 ## DSH rc.3 tool executor (0.13.41)
 
-The assistant and message-processing presets explicitly mount `@deepseek-ai/dsh-tool-registry-native` on DSH 0.2.3-alpha.3. Catalog restrictions and final execution guards remain active. Custom compositions of `assistant-mode` or `message-mode` must also mount that registry in the same preset scope.
+The assistant and message-processing presets explicitly mount `@deepseek-ai/dsh-tool-registry-native` on DSH 0.2.3-alpha.4. Catalog restrictions and final execution guards remain active. Custom compositions of `assistant-mode` or `message-mode` must also mount that registry in the same preset scope.
 
 ## Native DSH hooks (0.13.29)
 
@@ -164,7 +166,7 @@ Rabi owns messages, sessions and plans. DSH owns the picker and local tool enfor
 
 After installing a fixed Git revision, copy the installed package's two `presets/message-processing/` YAML files into the actual DSH Home's `.agent-presets/message-processing/`. Inspect an existing preset before changing it; do not overwrite user configuration. The preset references the package export `dsh-rabiroute-agent/message-mode` without copying runtime code. Alternatively append the installed package's `presets/` directory to `agent-presets.config.roots`, preserving existing roots and the default. Official discovery supplies the picker; select the mode for a new session. Sessions with recorded messages cannot switch presets. Missing Rabi tools or missing `tools.guard`, `tools.restrict` or `tools.presentAs` support fail mounting explicitly.
 
-Run `npm test`, then set `DSH_SOURCE_ROOT` to a DSH 0.2.3-alpha.3 source checkout and run `node --test tests/message-mode.alpha3.integration.mjs` for real tool-runtime scope, denial, Rabi forwarding and disposal checks. Manager receipts in that test are simulated; installation, visible UI and real business delivery require separate acceptance.
+Run `npm test`, then set `DSH_SOURCE_ROOT` to a DSH 0.2.3-alpha.4 source checkout and run `node --test tests/message-mode.source-core.integration.mjs` for real tool-runtime scope, denial, Rabi forwarding and disposal checks. Manager receipts in that test are simulated; installation, visible UI and real business delivery require separate acceptance.
 
 ## Reply mini player (0.5.0)
 

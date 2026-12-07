@@ -35,7 +35,9 @@ test('built provider participates in the real DSH registry, expiry and disposal'
     assert.equal((await ctx.skills.get(skill.name, { cwd: workspace })).content, '# Build\nRun the build.')
     const listeners = []
     let tool
-    applySkillTool({ get: ctx.get.bind(ctx), skills: ctx.skills, workingDirectory: { ensure: async () => workspace },
+    applySkillTool({ get: ctx.get.bind(ctx), skills: ctx.skills, workingDirectory: {
+      ensure: async () => workspace, environment: () => undefined,
+    },
       tools: { register(value) { tool = value }, get() { return tool } }, on(name, listener) { listeners.push(listener) } })
     const agent = { session: { header: { cwd: workspace }, surface: { nodes: [] }, seq: 0 } }
     const signal = new AbortController().signal

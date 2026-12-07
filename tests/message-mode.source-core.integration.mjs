@@ -1,4 +1,4 @@
-// DSH_SOURCE_ROOT names the alpha.3 source checkout whose public services are exercised.
+// DSH_SOURCE_ROOT names the tested source checkout whose public services are exercised.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { build } from 'esbuild'
@@ -7,14 +7,14 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const sourceRoot = process.env.DSH_SOURCE_ROOT
-if (!sourceRoot) throw new Error('DSH_SOURCE_ROOT must name the alpha.3 source checkout.')
+if (!sourceRoot) throw new Error('DSH_SOURCE_ROOT must name the tested source checkout.')
 await mkdir('.tmp-tests', { recursive: true })
 const output = resolve('.tmp-tests/preset-alpha3.mjs')
 await build({ stdin: { contents: `export { default as SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'; export { Context } from '@deepseek-ai/cordis'; export { default as SystemPrompt } from '@deepseek-ai/dsh-system-prompt'; export { default as Tools } from '@deepseek-ai/dsh-tools'; export * as NativeRegistry from '@deepseek-ai/dsh-tool-registry-native'; export { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'; export { createScope, bindScopeParent, scopeTarget } from '@deepseek-ai/dsh-scope'; export * as message from './lib/message-mode.js'; export * as assistant from './lib/assistant-mode.js'; export { rabiAssistantPreset } from './lib/assistant-preset.js'; export { RABIROUTE_AGENT_TOOL_NAMES, internals } from './lib/index.js';`, resolveDir: process.cwd(), loader: 'ts' }, outfile: output, tsconfig: resolve(sourceRoot, 'tsconfig.base.json'), bundle: true, platform: 'node', format: 'esm', target: 'es2022' })
 const { SessionProjectionRegistry, Context, SystemPrompt, Tools, NativeRegistry, PtcToolRegistry, createScope, bindScopeParent, scopeTarget, message, assistant, rabiAssistantPreset, RABIROUTE_AGENT_TOOL_NAMES, internals } = await import(pathToFileURL(output))
 
 for (const [label, mode, names] of [['message', message, RABIROUTE_AGENT_TOOL_NAMES], ['assistant', assistant, assistant.RABI_ASSISTANT_TOOL_NAMES]]) {
-  test(`real alpha.3 ${label} preset uses native execution and keeps scoped restrictions and final guards`, async () => {
+  test(`real DSH ${label} preset uses native execution and keeps scoped restrictions and final guards`, async () => {
     const ctx = new Context()
     try {
       await ctx.plugin(SessionProjectionRegistry)

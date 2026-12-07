@@ -1,3 +1,7 @@
+## 0.14.6 (2026-12-07)
+
+- Verify native tool scope, delegation, and interrupted recovery against DSH 0.2.3-alpha.4 with the separate Session Store and persisted Session data service.
+
 ## 0.14.5 (2026-12-06)
 
 - Expose available Rabi read-aloud models and accept an explicit model for automatic playback. Requests without a model continue to use the Rabi default.
