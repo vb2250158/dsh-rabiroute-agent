@@ -4,6 +4,7 @@ import { applyRabiPlanStatus } from './client-plan-status.js'
 import * as React from 'react'
 import { RabiSpeechAction, rabiSpeechLocales } from './client-speech.js'
 import { registerRabiQuestionComposer } from './client-question.js'
+import { registerComputerHandoff } from './client-computer-handoff.js'
 import { Button, Menu, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { rabiMessageMetadataRule } from './message-envelope.js'
 import { rabiClientLocales } from './client-locales.js'
@@ -144,6 +145,7 @@ export function apply(ctx) {
   applyRabiPlanStatus(ctx)
   applyWorkspacePlans(ctx)
   registerRabiQuestionComposer(ctx)
+  registerComputerHandoff(ctx)
   ctx.effect(() => ctx.locale.register('rabiroute-speech', rabiSpeechLocales))
   ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
     name: 'conversation.chat.assistant-actions', id: 'rabiroute-speech', order: 30, locale: 'rabiroute-speech',

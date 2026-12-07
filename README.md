@@ -1,8 +1,12 @@
 [English](README_en.md)
 
-当前版本 `0.14.6` 适配 DSH `0.2.3-alpha.4` 的源码 Web。
+当前版本 `0.14.7` 适配 DSH `0.2.3-alpha.4` 的源码 Web。
 
 普通业务请求核对 Manager 的 `health.live=true` 与 `healthy` 或 `degraded` 状态。`requiredReady` 记录声明能力的齐备情况，目标接口负责判断本次请求所需的能力。
+
+## 对话中的电脑远控
+
+Agent 可以在请你看屏幕、登录或手动确认时，在当前回复里插入电脑卡片。点击「远程控制」会在 WebGUI 定位这台电脑，你可在该页开始连接。浏览器与 DSH Host 在不同电脑时，通过插件的 `webGuiOrigin` 配置浏览器可访问的 WebGUI 源地址。
 
 ## Manager 图片结果
 

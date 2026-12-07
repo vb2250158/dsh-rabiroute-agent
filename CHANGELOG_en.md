@@ -1,3 +1,7 @@
+## 0.14.7 (2026-12-07)
+
+- Show the target computer and its WebGUI remote-control entry in the current reply when handing off a manual step.
+
 ## 0.14.6 (2026-12-07)
 
 - Verify native tool scope, delegation, and interrupted recovery against DSH 0.2.3-alpha.4 with the separate Session Store and persisted Session data service.

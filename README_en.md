@@ -1,8 +1,12 @@
 [简体中文](README.md)
 
-Version `0.14.6` supports DSH `0.2.3-alpha.4` source Web.
+Version `0.14.7` supports DSH `0.2.3-alpha.4` source Web.
 
 Ordinary requests require Manager `health.live=true` and a `healthy` or `degraded` state. `requiredReady` describes declared capability readiness. Each endpoint checks the capabilities needed for its operation.
+
+## Computer handoff in chat
+
+When an Agent asks you to check a screen, sign in, or confirm a step manually, it can include a computer card in the current reply. Click Remote control to locate that computer in WebGUI and start the connection there. If the browser and the DSH Host run on different computers, set the plugin's `webGuiOrigin` to a WebGUI origin the browser can access.
 
 ## Manager image results
 

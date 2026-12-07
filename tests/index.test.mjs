@@ -24,10 +24,9 @@ test('registers all tools and same-origin routes without contacting Host at regi
   const ctx = { provide() {}, tools: { register: t => list.push(t) }, systemPrompt: { section: s => sections.push(s) }, webServer, effect: fn => fn(), inject: (names, fn) => { if (names.every(name => name in ctx)) return fn(ctx) }, on() {} }
   assert.equal(apply(ctx, { planContextEnabled: false }).active, true)
   assert.deepEqual(list.map(tool => tool.name), ['rabiroute_agent_threads', 'rabiroute_agent_send', 'rabiroute_manager_api'])
-  // Both routes exist for the same reason: the browser cannot reach Rabi itself. One
-  // answers which plan a session is bound to, the other asks Rabi to raise another
-  // client's window. They are registered the way any feature plugin claims a route.
+  // The browser uses the plugin's same-origin routes to reach the Manager.
   assert.deepEqual(routes.map(route => [route.kind, route.path]), [
+    ['exact', '/rabiroute/computer-handoff'],
     ['exact', '/rabiroute/plan-statuses'],
     ['exact', '/rabiroute/plan-events'],
     ['exact', '/rabiroute/plan-panel'],
