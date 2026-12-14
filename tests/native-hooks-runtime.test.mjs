@@ -38,11 +38,12 @@ test('the real DSH loop completes an offline cached reply and restores its exact
   let connected = true, hooks
   root.provide('workingDirectory', { get: () => 'fixture-workspace', ensure: async () => 'fixture-workspace' })
   try {
-    for (const name of ['llm', 'session', 'session-projection', 'system-prompt', 'tools', 'tool-registry-native', 'agent']) {
+    for (const name of ['llm', 'session-store', 'session-projection', 'system-prompt', 'tools', 'tool-registry-native', 'agent']) {
       const plugin = profile('@deepseek-ai/dsh-' + name)
       await root.plugin(plugin.default ?? plugin, {})
     }
     await root.plugin(resolvePersistence('@deepseek-ai/dsh-session-persistence-jsonl'), { root: storageRoot, compression: 'none' })
+    await root.plugin(resolvePersistence('@deepseek-ai/dsh-session-data-persisted').PersistedSessionDataService)
     await root.plugin(profile('@deepseek-ai/dsh-agent-loop').default, { agents: [] })
     await root.plugin({ inject: ['sessionProjections', 'workingDirectory'], apply(ctx) {
       hooks = installNativeHooks(ctx, { hookContextCacheFile: join(storageRoot, 'private-cache.json'), hookContextForegroundMs: 1000 }, {
@@ -92,11 +93,12 @@ test('built native hooks participate in the real DSH loop, preserve model contex
   const storageRoot = await mkdtemp(join(tmpdir(), 'dsh-native-hook-persistence-'))
   root.provide('workingDirectory', { get: () => process.cwd(), ensure: async () => process.cwd() })
   try {
-    for (const name of ['llm', 'session', 'session-projection', 'system-prompt', 'tools', 'tool-registry-native', 'agent']) {
+    for (const name of ['llm', 'session-store', 'session-projection', 'system-prompt', 'tools', 'tool-registry-native', 'agent']) {
       const plugin = profile('@deepseek-ai/dsh-' + name)
       await root.plugin(plugin.default ?? plugin, {})
     }
     await root.plugin(resolvePersistence('@deepseek-ai/dsh-session-persistence-jsonl'), { root: storageRoot, compression: 'none' })
+    await root.plugin(resolvePersistence('@deepseek-ai/dsh-session-data-persisted').PersistedSessionDataService)
     await root.plugin(profile('@deepseek-ai/dsh-agent-loop').default, { agents: [] })
     await root.plugin({ inject: ['sessionProjections', 'workingDirectory'], apply(ctx) {
       installNativeHooks(ctx, {}, { request: async (_config, _path, options) => {

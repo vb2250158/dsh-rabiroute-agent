@@ -23,6 +23,17 @@ if (sdkHash(sdkBytes) !== sdkDigest) throw new Error('Generated Rabi Agent SDK i
 await copyFile(vendoredModule, new URL('lib/vendor/' + sdkModule, root))
 await copyFile(new URL('src/vendor/RabiRoute-LICENSE.txt', root), new URL('lib/vendor/RabiRoute-LICENSE.txt', root))
 
+// Generated from RabiRoute apps/rabi-agent/lib/agent-hook-policy.mjs.
+const hookPolicy = new URL('src/vendor/agent-hook-policy.mjs', root)
+const policyHash = "78e097c843f528c42cd5831e1a0c1a9a8697eb08e755e9a9ad1cdce8f42280c9"
+if (process.env.RABI_AGENT_SDK_SOURCE_ROOT) {
+  const upstream = await readFile(resolve(process.env.RABI_AGENT_SDK_SOURCE_ROOT, 'lib/agent-hook-policy.mjs'))
+  if (sdkHash(upstream) !== policyHash) throw new Error('Hook policy does not match the SDK pin.')
+  await writeFile(hookPolicy, upstream)
+}
+if (sdkHash(await readFile(hookPolicy)) !== policyHash) throw new Error('Refresh the Hook policy from the pinned SDK.')
+await copyFile(hookPolicy, new URL('lib/vendor/agent-hook-policy.mjs', root))
+
 await copyFile(new URL('src/native-hooks.js', root), new URL('lib/native-hooks.js', root))
 await copyFile(new URL('src/hook-context-cache.js', root), new URL('lib/hook-context-cache.js', root))
 await copyFile(new URL('src/host-control.js', root), new URL('lib/host-control.js', root))

@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os'
 import { installNativeHooks } from '../src/native-hooks.js'
 const profile = createRequire(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'profiles/web/package.json'))
 const { Context } = profile('@deepseek-ai/cordis')
-const SessionStore = profile('@deepseek-ai/dsh-session').default
+const { Session } = profile('@deepseek-ai/dsh-session-store')
+const { ArraySessionData } = profile('@deepseek-ai/dsh-session-data')
 const { createAssistantMessage } = profile('@deepseek-ai/dsh-llm')
 const { sessionFormatCatalog } = profile('@deepseek-ai/dsh-session-format-catalog')
 const okContext = text => ({ ok: true, statusCode: 200, body: JSON.stringify({ code: 0, data: { binding: { roleId: 'fixture' }, additionalContext: text } }) })
@@ -155,8 +156,9 @@ test('a workspace change while a request is pending cannot store context under t
 
 async function fixture(reply, options = {}) {
   const root = new Context()
-  await root.plugin(SessionStore)
-  const session = root.sessions.create()
+  const session = Session.fromData(new ArraySessionData({
+    header: { id: 'fixture-session', isSeeded: false }, events: [], inheritedEventCount: 0,
+  }), { mode: 'create' })
   session.append('turn/start', { turn: 1 })
   const handlers = new Map(), effects = [], requests = [], injected = [], steered = [], warnings = []
   const agent = { id: 'runtime-id', session, inject: value => injected.push(value), steer: value => steered.push(value) }
@@ -410,3 +412,20 @@ test('an instance discovery failure records that the business hook was never sen
   assert.ok(results.length === 2 && results.every(e => e.data.outcome === 'failed' && !e.data.uncertain));
   assert.equal(f.requests.length, 0);
 });
+
+test('slow tools cannot outlive foreground permission checks or replay a late Stop', async t => {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const f = await fixture(() => gate)
+  t.after(async () => { release(okContext('')); await f.dispose() })
+  const timer = setTimeout(() => release(okContext('')), 3000)
+  t.after(() => clearTimeout(timer))
+  const start = performance.now()
+  const decision = await f.handlers.get('tools/pre-execute')({ agent: f.agent, name: 'write' }, () => assert.fail('late permission'))
+  assert.equal(decision.kind, 'deny')
+  assert.ok(performance.now() - start < 1000)
+  const stop = performance.now()
+  await f.handlers.get('agent/turn-stopping')({ agent: f.agent, turn: 1 })
+  assert.ok(performance.now() - stop < 1000)
+  assert.equal(f.requests.filter(row => row.body.eventName === 'Stop').length, 1)
+})

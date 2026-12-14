@@ -1,3 +1,7 @@
+## 0.14.8 (2026-12-14)
+
+- The first session and prompt checks share an 800 ms foreground deadline. Slow Stop and post-tool requests keep their original receipts. A pending permission check cannot execute a tool after timeout.
+
 ## 0.14.7 (2026-12-07)
 
 - Show the target computer and its WebGUI remote-control entry in the current reply when handing off a manual step.

@@ -1,6 +1,6 @@
 [English](README_en.md)
 
-当前版本 `0.14.7` 适配 DSH `0.2.3-alpha.4` 的源码 Web。
+当前版本 `0.14.8` 适配 DSH `0.2.3-alpha.4` 的源码 Web。
 
 普通业务请求核对 Manager 的 `health.live=true` 与 `healthy` 或 `degraded` 状态。`requiredReady` 记录声明能力的齐备情况，目标接口负责判断本次请求所需的能力。
 
@@ -79,7 +79,7 @@ DSH 日志保存 `plugin:dsh-rabiroute-agent/hook-invoked` 与 `hook-result` 记
 
 快照仅来自已确认且绑定匹配的 SessionStart 完整上下文，可附加后续已确认的 UserPromptSubmit 上下文，按会话、人格、工作目录和连接配置隔离。失联后注明快照时间，允许普通对话；无有效快照时只使用当前对话，不补造人格、记忆或计划。工具权限、最新业务状态、投递和完成回执不从缓存取得。身份拒绝、冲突及显式解绑使对应快照失效。缓存不自动启动 Host，也不排队重放写入。
 
-`hookContextCacheEnabled` 默认 true，但仍需宿主选择。完整快照有效期 `hookContextCacheMaxAgeMs` 默认 86400000 毫秒，增量不延长完整快照寿命；文件预算 `hookContextCacheMaxBytes` 默认 2097152 字节，`hookContextCacheMaxEntries` 默认 64，每项最多 256 KiB 与 8 段上下文。`hookContextForegroundMs` 默认 1500 毫秒，超出后普通对话先继续，原请求保留到其原有超时，不重复派发；`hookContextRetryMs` 默认 15000 毫秒，在后续轮次按需重读。迟到的 Stop 继续决定仅适用于仍为当前轮次且未取消的会话。未确认同步独立报告，不冒充业务成功。
+`hookContextCacheEnabled` 默认 true，但仍需宿主选择。完整快照有效期 `hookContextCacheMaxAgeMs` 默认 86400000 毫秒，增量不延长完整快照寿命；文件预算 `hookContextCacheMaxBytes` 默认 2097152 字节，`hookContextCacheMaxEntries` 默认 64，每项最多 256 KiB 与 8 段上下文。`hookContextForegroundMs` 默认 350 毫秒，前台最多等待 600 毫秒，超出后普通对话先继续，原请求保留到其原有超时，不重复派发；`hookContextRetryMs` 默认 15000 毫秒，在后续轮次按需重读。迟到的 Stop 继续决定仅适用于仍为当前轮次且未取消的会话。未确认同步独立报告，不冒充业务成功。
 
 快照包含私人上下文，默认保存在机器本地 `$DSH_HOME/plugins/dsh-rabiroute-agent/hook-context-cache.json`；可用 `hookContextCacheFile` 指定独立私有文件。不要将此文件纳入共享配置、插件包或 Git。写入采用独占临时文件与原子替换；损坏、超限或链接文件不用于恢复。`hook-cache-used`、`hook-sync-unconfirmed` 是额外的 ignorable 会话诊断事件，不携带原始快照正文；实际进入模型的文本仍由宿主消息日志保存。
 
