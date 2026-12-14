@@ -7,11 +7,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { installNativeHooks } from '../src/native-hooks.js'
 const profile = createRequire(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'profiles/web/package.json'))
-const { Context } = profile('@deepseek-ai/cordis')
-const { Session } = profile('@deepseek-ai/dsh-session-store')
-const { ArraySessionData } = profile('@deepseek-ai/dsh-session-data')
-const { createAssistantMessage } = profile('@deepseek-ai/dsh-llm')
-const { sessionFormatCatalog } = profile('@deepseek-ai/dsh-session-format-catalog')
+const load = async name => process.env.DSH_SOURCE_ROOT ? import(name) : profile(name)
+const { Context } = await load('@deepseek-ai/cordis')
+const { Session } = await load('@deepseek-ai/dsh-session-store')
+const { ArraySessionData } = await load('@deepseek-ai/dsh-session-data')
+const { createAssistantMessage } = await load('@deepseek-ai/dsh-llm')
+const { sessionFormatCatalog } = await load('@deepseek-ai/dsh-session-format-catalog')
 const okContext = text => ({ ok: true, statusCode: 200, body: JSON.stringify({ code: 0, data: { binding: { roleId: 'fixture' }, additionalContext: text } }) })
 const offline = () => ({ ok: false, statusCode: 503, error: { message: 'offline' } })
 const step = (f, turn = 1, signal = new AbortController().signal) => f.handlers.get('agent/pre-step')({ agent: f.agent, messages: [{ content: [{ type: 'text', text: 'hello' }] }], turn, signal }, async () => ({ kind: 'enter', messages: [] }))

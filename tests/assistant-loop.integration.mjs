@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { fork } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { internals } from '../lib/index.js'
 
 const root = process.env.DSH_SOURCE_ROOT
@@ -38,7 +39,7 @@ const user = text => createUserMessage({ content: [{ type: 'text', text }], sour
 
 test('delegation accepts before child finishes, accepts new input and resumes on result', async () => {
   const ctx = new Context()
-  const temp = mkdtempSync(join(root, '.tmp-rabi-loop-'))
+  const temp = mkdtempSync(join(tmpdir(), 'dsh-rabi-loop-'))
   const childGate = Promise.withResolvers()
   const secondGate = Promise.withResolvers()
   const admissionGate = Promise.withResolvers()
@@ -418,7 +419,7 @@ test('delegation accepts before child finishes, accepts new input and resumes on
 })
 
 test('hard process exit preserves the accepted child and pending input for explicit recovery', async () => {
-  const db = mkdtempSync(join(root, '.tmp-rabi-crash-'))
+  const db = mkdtempSync(join(tmpdir(), 'dsh-rabi-crash-'))
   const fixture = new URL('./fixtures/assistant-loop-process.mjs', import.meta.url)
   const resolver = new URL('./assistant-source-resolve.mjs', import.meta.url)
   const run = (phase, ids) => new Promise((resolveRun, rejectRun) => {

@@ -11,8 +11,13 @@ test('built hooks append receipts through a source-launched Session and retain t
 }, async () => {
   const sourceRequire = createRequire(join(process.env.DSH_TEST_SOURCE_ROOT, 'package.json'))
   const { tsImport } = sourceRequire('tsx/esm/api')
-  const { Session, SessionId } = await tsImport(pathToFileURL(join(process.env.DSH_TEST_SOURCE_ROOT, 'packages/core/session/src/index.ts')).href, import.meta.url)
-  const session = Session.create(SessionId('source-hook-fixture'))
+  const loadSource = name => tsImport(pathToFileURL(join(process.env.DSH_TEST_SOURCE_ROOT, 'packages/core', name, 'src/index.ts')).href, import.meta.url)
+  const { SessionId } = await loadSource('session')
+  const { Session } = await loadSource('session-store')
+  const { ArraySessionData } = await import('@deepseek-ai/dsh-session-data')
+  const session = Session.fromData(new ArraySessionData({
+    header: { id: SessionId('source-hook-fixture'), isSeeded: false }, events: [], inheritedEventCount: 0,
+  }), { mode: 'create' })
   const handlers = new Map(), requests = [], disposers = []
   const ctx = {
     effect: callback => disposers.push(callback()),
@@ -31,7 +36,7 @@ test('built hooks append receipts through a source-launched Session and retain t
     const signal = new AbortController().signal
     const enter = await handlers.get('agent/pre-step')({ agent, messages, turn: 1, signal }, async () => ({ kind: 'enter', messages }))
     await handlers.get('agent/turn-stopping')({ agent, turn: 1, signal })
-    const records = session.snapshotEvents().map(event => ({ type: event.type, ignorable: event.ignorable,
+    const records = session.snapshotEvents().filter(event => event.type.startsWith('plugin:')).map(event => ({ type: event.type, ignorable: event.ignorable,
       point: event.data.point, turn: event.data.turn, ...(event.data.outcome ? { outcome: event.data.outcome, statusCode: event.data.statusCode } : {}) }))
     const expected = JSON.parse(await readFile(new URL('./expected/native-hooks-source-session.json', import.meta.url), 'utf8'))
     assert.deepEqual({ requests, records, contextSource: enter.messages.at(-1).source }, expected)

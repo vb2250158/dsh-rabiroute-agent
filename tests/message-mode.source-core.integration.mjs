@@ -2,24 +2,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { build } from 'esbuild'
-import { mkdir } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const sourceRoot = process.env.DSH_SOURCE_ROOT
 if (!sourceRoot) throw new Error('DSH_SOURCE_ROOT must name the tested source checkout.')
 await mkdir('.tmp-tests', { recursive: true })
 const output = resolve('.tmp-tests/preset-alpha3.mjs')
-await build({ stdin: { contents: `export { default as SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'; export { Context } from '@deepseek-ai/cordis'; export { default as SystemPrompt } from '@deepseek-ai/dsh-system-prompt'; export { default as Tools } from '@deepseek-ai/dsh-tools'; export * as NativeRegistry from '@deepseek-ai/dsh-tool-registry-native'; export { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'; export { createScope, bindScopeParent, scopeTarget } from '@deepseek-ai/dsh-scope'; export * as message from './lib/message-mode.js'; export * as assistant from './lib/assistant-mode.js'; export { rabiAssistantPreset } from './lib/assistant-preset.js'; export { RABIROUTE_AGENT_TOOL_NAMES, internals } from './lib/index.js';`, resolveDir: process.cwd(), loader: 'ts' }, outfile: output, tsconfig: resolve(sourceRoot, 'tsconfig.base.json'), bundle: true, platform: 'node', format: 'esm', target: 'es2022' })
-const { SessionProjectionRegistry, Context, SystemPrompt, Tools, NativeRegistry, PtcToolRegistry, createScope, bindScopeParent, scopeTarget, message, assistant, rabiAssistantPreset, RABIROUTE_AGENT_TOOL_NAMES, internals } = await import(pathToFileURL(output))
+await build({ stdin: { contents: `export * as JsonlPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'; export { PersistedSessionDataService } from '@deepseek-ai/dsh-session-data-persisted'; export { default as SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'; export { Context } from '@deepseek-ai/cordis'; export { default as SystemPrompt } from '@deepseek-ai/dsh-system-prompt'; export { default as Tools } from '@deepseek-ai/dsh-tools'; export * as NativeRegistry from '@deepseek-ai/dsh-tool-registry-native'; export { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'; export { createScope, bindScopeParent, scopeTarget } from '@deepseek-ai/dsh-scope'; export * as message from './lib/message-mode.js'; export * as assistant from './lib/assistant-mode.js'; export { rabiAssistantPreset } from './lib/assistant-preset.js'; export { RABIROUTE_AGENT_TOOL_NAMES, internals } from './lib/index.js';`, resolveDir: process.cwd(), loader: 'ts' }, outfile: output, tsconfig: resolve(sourceRoot, 'tsconfig.base.json'), bundle: true, platform: 'node', format: 'esm', target: 'es2022' })
+const { JsonlPersistence, PersistedSessionDataService, SessionProjectionRegistry, Context, SystemPrompt, Tools, NativeRegistry, PtcToolRegistry, createScope, bindScopeParent, scopeTarget, message, assistant, rabiAssistantPreset, RABIROUTE_AGENT_TOOL_NAMES, internals } = await import(pathToFileURL(output))
 
 for (const [label, mode, names] of [['message', message, RABIROUTE_AGENT_TOOL_NAMES], ['assistant', assistant, assistant.RABI_ASSISTANT_TOOL_NAMES]]) {
   test(`real DSH ${label} preset uses native execution and keeps scoped restrictions and final guards`, async () => {
     const ctx = new Context()
+    const storageRoot = await mkdtemp(join(tmpdir(), 'dsh-rabi-preset-'))
     try {
-      await ctx.plugin(SessionProjectionRegistry)
-      await ctx.plugin(SystemPrompt)
-      await ctx.plugin(Tools)
+      await ctx.plugin(JsonlPersistence, { root: storageRoot, compression: 'none' }).await()
+      await ctx.plugin(PersistedSessionDataService).await()
+      await ctx.plugin(SessionProjectionRegistry).await()
+      await ctx.plugin(SystemPrompt).await()
+      await ctx.plugin(Tools).await()
       ctx.provide('subagents', { resolveMaxDepth: () => 1, startActivation: async () => { throw new Error('No child execution in catalog fixture') } })
       await ctx.plugin({ inject: ['tools'], apply(inner) { inner.tools.setRoot(new PtcToolRegistry(inner, { name: 'run_code' })) } })
       let preset, child
@@ -62,6 +66,7 @@ for (const [label, mode, names] of [['message', message, RABIROUTE_AGENT_TOOL_NA
       assert.equal(forbidden, 1)
     } finally {
       await ctx.fiber.dispose()
+      await rm(storageRoot, { recursive: true, force: true })
     }
   })
 }
