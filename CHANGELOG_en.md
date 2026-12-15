@@ -1,3 +1,10 @@
+﻿## 0.14.9 (2026-12-15)
+
+- Inject the running Agent sessions from Rabi's cache with computer, adapter, state and active task; bounded by `maxInjectedSessions`. An unready or failed cache injects nothing and never triggers a scan.
+- Deduplicate Rabi Hook contexts by content so the same context is not appended again in one session; drop the standalone thread-discovery hint already covered by the tool description.
+- Slim the global Agent contract: device, desktop-pet, connection and write details move to the on-demand `dsh-rabi-tools` skill; add the search order that checks Rabi before web search for internal memory and sessions.
+- Keep the computer handoff instructions in the contract and keep the native Hook foreground budget consistent with 0.14.8.
+
 ## 0.14.8 (2026-12-14)
 
 - The first session and prompt checks share an 800 ms foreground deadline. Slow Stop and post-tool requests keep their original receipts. A pending permission check cannot execute a tool after timeout.

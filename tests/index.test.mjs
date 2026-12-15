@@ -21,7 +21,7 @@ test('src and packaged lib match and have no fixed retired address', async () =>
 test('registers all tools and same-origin routes without contacting Host at registration', () => {
   const list = [], sections = [], routes = []
   const webServer = { register: route => { routes.push(route); return () => {} } }
-  const ctx = { provide() {}, tools: { register: t => list.push(t) }, systemPrompt: { section: s => sections.push(s) }, webServer, effect: fn => fn(), inject: (names, fn) => { if (names.every(name => name in ctx)) return fn(ctx) }, on() {} }
+  const ctx = { provide() {}, tools: { register: t => list.push(t) }, systemPrompt: { section: s => sections.push(s), context: () => () => {} }, webServer, effect: fn => fn(), inject: (names, fn) => { if (names.every(name => name in ctx)) return fn(ctx) }, on() {} }
   assert.equal(apply(ctx, { planContextEnabled: false }).active, true)
   assert.deepEqual(list.map(tool => tool.name), ['rabiroute_agent_threads', 'rabiroute_agent_send', 'rabiroute_manager_api'])
   // The browser uses the plugin's same-origin routes to reach the Manager.
@@ -36,10 +36,9 @@ test('registers all tools and same-origin routes without contacting Host at regi
   ])
   assert.equal(createRabiRouteAgentRuntimeStatus().managerBaseUrl, '')
   assert.match(sections[0].text, /动态发现/)
-  assert.match(sections[0].text, /devices\?q=.*limit=5/)
-  assert.match(sections[0].text, /nextOffset/)
-  assert.match(sections[0].text, /列表摘要不是完整状态/)
-  assert.match(sections[0].text, /没有插件路径、方法或业务请求头白名单/)
+  assert.match(sections[0].text, /dsh-rabi-tools/)
+  assert.match(sections[0].text, /检索顺序/)
+  assert.match(sections[0].text, /rabi-computer/)
   assert.doesNotMatch(sections[0].text, /8790/)
   assert.ok(list[2].parameters.properties.requestHeadersJson)
 })
@@ -127,8 +126,9 @@ test('Manager tool and system prompt use shared staged discovery with precise le
   assert.match(RABIROUTE_API_DISCOVERY_PROMPT, /view=input/)
   assert.match(RABIROUTE_API_DISCOVERY_PROMPT, /view=result.*view=full/)
   assert.match(RABIROUTE_API_DISCOVERY_PROMPT, /仅当.*发现端点.*HTTP 404.*按需 GET \/api\/agent\/help/)
-  assert.match(prompt, /桌宠移动.*motion.*关键词.*单项/)
-  assert.match(prompt, /家庭设备先.*关键词.*单项输入合同/)
+  assert.match(prompt, /dsh-rabi-tools/)
+  assert.match(prompt, /检索顺序/)
+  assert.match(prompt, /rabi-computer/)
   assert.doesNotMatch(prompt, /先读 \/api\/agent\/help/)
   const description = general({}).description
   assert.match(description, /GET \/api\/agent\/categories/)

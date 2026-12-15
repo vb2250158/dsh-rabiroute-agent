@@ -1,6 +1,6 @@
 [简体中文](README.md)
 
-RabiRoute Agent `0.14.8` is tested against DSH `0.3.0-rc.2`.
+RabiRoute Agent `0.14.9` is tested against DSH `0.3.0-rc.2`.
 
 Ordinary requests require Manager `health.live=true` and a `healthy` or `degraded` state. `requiredReady` describes declared capability readiness. Each endpoint checks the capabilities needed for its operation.
 

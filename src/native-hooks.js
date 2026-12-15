@@ -1,5 +1,5 @@
 import { hookBody, hookSignal, withinHook, HOOK_BUDGET_MS } from './vendor/agent-hook-policy.mjs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { managerRequest, timeoutBudget } from './connection.js'
 import { createHookContextCache, hookCacheKey, hookCacheSource } from './hook-context-cache.js'
@@ -8,6 +8,37 @@ const RECORD = 'plugin:dsh-rabiroute-agent/hook-'
 const SOURCE = { kind: 'dsh-rabiroute-agent', form: 'notice', summary: 'Rabi Agent Hook' }
 const textOf = message => (message?.content ?? []).filter(block => block.type === 'text').map(block => block.text).join('\n')
 const contextMessage = text => createUserMessage({ content: [{ type: 'text', text }], source: SOURCE })
+const MAX_REMEMBERED_CONTEXTS = 64
+
+/**
+ * The thread tool description already states list/read usage, so a bare
+ * thread-discovery hint is dropped. Manager still emits it for unbound
+ * sessions; keep the filter until that hint leaves its SessionStart payload.
+ */
+export function dropRedundantContext(text) {
+  if (!text.includes('[Rabi Agent 会话查询]')) return text
+  const kept = text.split(/(?=^\[[^\]]+\]\s*$)/mu)
+    .filter(part => !part.trimStart().startsWith('[Rabi Agent 会话查询]'))
+    .join('')
+    .trim()
+  return kept
+}
+
+/** Keep one copy of each distinct context per Agent: repeated hooks add nothing. */
+export function dedupeContexts(texts, memory) {
+  const fresh = []
+  for (const text of texts) {
+    const kept = dropRedundantContext(text)
+    if (!kept.trim()) continue
+    const digest = createHash('sha256').update(kept).digest('base64url').slice(0, 22)
+    if (memory.seen.has(digest)) continue
+    memory.seen.add(digest)
+    memory.order.push(digest)
+    fresh.push(kept)
+  }
+  while (memory.order.length > MAX_REMEMBERED_CONTEXTS) memory.seen.delete(memory.order.shift())
+  return fresh
+}
 
 /** DSH owns lifecycle events; Rabi owns the persona automation rules and receipts. */
 export function installNativeHooks(ctx, config, dependencies = {}) {
@@ -16,6 +47,7 @@ export function installNativeHooks(ctx, config, dependencies = {}) {
   const append = dependencies.append ?? ((session, type, data) => session.append(type, data, { ignorable: true }))
   const clock = dependencies.clock ?? Date.now
   const sessions = new WeakMap()
+  const injectedContexts = new WeakMap()
   const shutdown = new AbortController()
   const pending = new Set()
   const localDirectResults = new WeakSet()
@@ -294,7 +326,12 @@ export function installNativeHooks(ctx, config, dependencies = {}) {
       const data = await foreground(agent, 'UserPromptSubmit', turn, budget, () => invokeContext(agent, 'UserPromptSubmit', turn, { prompt }, signal))
       if (typeof data.additionalContext === 'string' && data.additionalContext.trim()) contexts.push(data.additionalContext)
     }
-    return contexts.length ? { ...downstream, messages: [...downstream.messages, contextMessage(contexts.join('\n'))] } : downstream
+    return contexts.length ? (() => {
+      const memory = injectedContexts.get(agent) ?? { seen: new Set(), order: [] }
+      injectedContexts.set(agent, memory)
+      const fresh = dedupeContexts(contexts, memory)
+      return fresh.length ? { ...downstream, messages: [...downstream.messages, contextMessage(fresh.join('\n'))] } : downstream
+    })() : downstream
   }, { global: true })
   ctx.on('tools/pre-execute', async (exec, next) => {
     const turn = exec.agent && turnOf(exec.agent)

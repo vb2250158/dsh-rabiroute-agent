@@ -1,6 +1,6 @@
 [English](README_en.md)
 
-RabiRoute Agent `0.14.8` 候选在 DSH `0.3.0-rc.2` 上验证。
+RabiRoute Agent `0.14.9` 候选在 DSH `0.3.0-rc.2` 上验证。
 
 普通业务请求核对 Manager 的 `health.live=true` 与 `healthy` 或 `degraded` 状态。`requiredReady` 记录声明能力的齐备情况，目标接口负责判断本次请求所需的能力。
 
