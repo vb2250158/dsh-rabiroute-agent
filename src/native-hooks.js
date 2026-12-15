@@ -1,3 +1,4 @@
+import { createDshTurnTracker } from './vendor/dsh-turn-tracker.mjs'
 import { hookBody, hookSignal, withinHook, HOOK_BUDGET_MS } from './vendor/agent-hook-policy.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -68,6 +69,7 @@ export function installNativeHooks(ctx, config, dependencies = {}) {
   const bindingService = {
     supportsContextCache: true,
     supportsCompanionTransport: true,
+    supportsAssistantProgress: true,
     /** Latest active Hook or final failure for a required session; removed on unlink or unload. */
     statusOf(sessionId) {
       const status = statuses.get(sessionId)
@@ -107,10 +109,18 @@ export function installNativeHooks(ctx, config, dependencies = {}) {
     await contextCache.flush()
   })
   ctx.on('agent/created', ({ agent, source }) => { stateOf(agent.session).source = source }, { global: true })
+  const trackTurn = createDshTurnTracker()
   ctx.on('session/event', (session, event) => {
     if (event.type === 'assistant/message' && !event.data.interrupted) {
       stateOf(session).final = { turn: event.data.turn, text: textOf(event.data.message) }
     }
+    const progress = trackTurn(session, event)
+    if (!progress || shutdown.signal.aborted) return
+    // Companion <= 0.1.9 owns progress only on its explicitly configured route.
+    const companion = ctx.get?.('rabiDshHookTransport')
+    if (companion && !companion.delegatesProgress && companion.hasConfiguredRoute()) return
+    void invoke({ session }, 'AssistantProgress', event.data.turn, progress, shutdown.signal)
+      .catch(() => { if (!shutdown.signal.aborted) ctx.logger.warn('Rabi progress delivery was not confirmed.') })
   }, { global: true })
 
   const invoke = (agent, point, turn, fields, ownerSignal) => {
@@ -122,7 +132,7 @@ export function installNativeHooks(ctx, config, dependencies = {}) {
       const started = clock()
       const timingStarted = performance.now()
       const timings = []
-      const status = requiredRole ? statuses.get(agent.session.id) ?? { active: new Map(), last: null } : null
+      const status = requiredRole && point !== 'AssistantProgress' ? statuses.get(agent.session.id) ?? { active: new Map(), last: null } : null
       if (status) {
         statuses.set(agent.session.id, status)
         status.last = null

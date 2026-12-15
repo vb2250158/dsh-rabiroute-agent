@@ -1,6 +1,6 @@
 [简体中文](README.md)
 
-RabiRoute Agent `0.14.9` is tested against DSH `0.3.0-rc.2`.
+RabiRoute Agent `0.14.10` is tested against DSH `0.3.0-rc.2`.
 
 Ordinary requests require Manager `health.live=true` and a `healthy` or `degraded` state. `requiredReady` describes declared capability readiness. Each endpoint checks the capabilities needed for its operation.
 
@@ -421,3 +421,7 @@ The `hook-progress` event records endpoint discovery, waiting for response heade
 Unrestricted local panel discovery skips `/meta`; local writes no longer parse or attach identity fences. No permission checks, retries or alternate delivery paths are added.
 
 When both Rabi DSH hook plugins support shared dispatch, dsh-rabiroute-agent sends each lifecycle event once. Enrolled Rabi Agent instances and explicit bridge endpoints keep their own transport. Manager tool vetoes and Stop continuation decisions are applied to the same session.
+
+## DSH Hook ownership
+
+With dsh-rabiroute-agent 0.14.10 active, one native Hook handles SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, AssistantProgress and Stop. The companion supplies the selected connection and handles events only when the native owner is unavailable. A later step confirms public progress. Delivery runs in the background and never includes reasoning. Stop carries the final reply. Both modes use the persistent session ID. The native plugin also registers DSH prompt hooks for cached plans, plan resources and running sessions. These keep their own settings and do not issue a second lifecycle request.

@@ -63,7 +63,7 @@ export const Config = z.object({
 })
 export const RABIROUTE_AGENT_PLUGIN_ID = 'rabiroute-agent'
 export const RABIROUTE_AGENT_PLUGIN_NAME = 'RabiRoute Agent'
-export const RABIROUTE_AGENT_PLUGIN_VERSION = '0.14.9'
+export const RABIROUTE_AGENT_PLUGIN_VERSION = '0.14.10'
 export const RABIROUTE_AGENT_TOOL_NAMES = Object.freeze(['rabiroute_agent_threads', 'rabiroute_agent_send', 'rabiroute_manager_api'])
 export const RABIROUTE_API_DISCOVERY_PROMPT = '接口合同默认逐层轻量发现。先 GET /api/agent/categories 查看分类，再 GET /api/agent/operations?category=<分类>&query=<URL编码关键词>&limit=10&cursor=<游标> 查询相关短页，并按响应游标继续。定位 operationId 后，GET /api/agent/operations/<编码operationId>?view=input 读取单项输入合同。需要结果说明或完整合同时，再按需使用 view=result 或 view=full。仅当旧 Manager 的发现端点明确返回 HTTP 404 时，按需 GET /api/agent/help 读取兼容合同。'
 const THREADS_PATH = '/api/agent/threads'
@@ -190,19 +190,13 @@ function promptText(config) {
     config.localAgentUnrestricted ? '本地回环请求直接使用配置或 Host 发布的地址，不做请求前后的 HTTP 身份核验；远程地址仍逐次核对身份。' : config.managerBaseUrl ? 'Rabi Manager 使用插件显式配置的完整地址并逐次核对身份。' : 'Rabi Manager 每项操作从 Host 动态发现并核对 /meta，不使用历史端口。',
   ].join('\n')
 }
-export function apply(ctx, config = {}) {
-  ctx.inject(['agentPresets'], runtime => {
-    runtime.effect(() => runtime.agentPresets.register(rabiAssistantPreset))
-  })
-  const status = createRabiRouteAgentRuntimeStatus(config)
-  const resolved = { ...config, managerBaseUrl: status.managerBaseUrl, enforceAgentCommunication: status.enforceAgentCommunication, requestTimeoutMs: status.requestTimeoutMs }
-  ctx.effect(() => ctx.provide('rabiHost', createHostController(resolved, { managerStatus: (signal, descriptor) => managerRequest(resolved, '/meta', { method: 'GET' }, signal, descriptor ? { hostStatus: async () => descriptor } : {}) })))
+// One composition point for DSH lifecycle and model context hooks.
+// Keep native prompt slots for cache-only snapshots so no network work enters prompt assembly.
+function installDshHooks(ctx, resolved, statusCache, status) {
   if (resolved.agentHooksEnabled !== false) ctx.inject(['sessionProjections', 'workingDirectory'], runtime => {
     const hooks = installNativeHooks(runtime, resolved)
     runtime.effect(() => runtime.provide('rabiAgentHooks', hooks))
   })
-  const statusCache = createPlanStatusCache(resolved)
-  ctx.effect(() => () => statusCache.dispose())
   if (resolved.planContextEnabled !== false) ctx.inject(['systemPrompt'], runtime => installPlanContext(runtime, statusCache, resolved))
   if (resolved.runningSessionsEnabled !== false) ctx.inject(['systemPrompt'], runtime => {
     const sessions = createRunningSessionsCache(resolved)
@@ -214,6 +208,18 @@ export function apply(ctx, config = {}) {
     status.tools.push('rabiroute_plan_resources')
     runtime.effect(() => () => { status.tools = status.tools.filter(name => name !== 'rabiroute_plan_resources') })
   })
+}
+
+export function apply(ctx, config = {}) {
+  ctx.inject(['agentPresets'], runtime => {
+    runtime.effect(() => runtime.agentPresets.register(rabiAssistantPreset))
+  })
+  const status = createRabiRouteAgentRuntimeStatus(config)
+  const resolved = { ...config, managerBaseUrl: status.managerBaseUrl, enforceAgentCommunication: status.enforceAgentCommunication, requestTimeoutMs: status.requestTimeoutMs }
+  ctx.effect(() => ctx.provide('rabiHost', createHostController(resolved, { managerStatus: (signal, descriptor) => managerRequest(resolved, '/meta', { method: 'GET' }, signal, descriptor ? { hostStatus: async () => descriptor } : {}) })))
+  const statusCache = createPlanStatusCache(resolved)
+  ctx.effect(() => () => statusCache.dispose())
+  installDshHooks(ctx, resolved, statusCache, status)
   ctx.inject(['webServer', 'sessionController'], web => {
     const read = createWorkspacePlans(resolved, async signal => (await web.sessionController.list({}, signal)).items)
     web.webServer.register({ kind: 'exact', path: WORKSPACE_PLANS_PATH, handler: createWorkspacePlansHandler(read) })

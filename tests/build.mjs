@@ -34,6 +34,17 @@ if (process.env.RABI_AGENT_SDK_SOURCE_ROOT) {
 if (sdkHash(await readFile(hookPolicy)) !== policyHash) throw new Error('Refresh the Hook policy from the pinned SDK.')
 await copyFile(hookPolicy, new URL('lib/vendor/agent-hook-policy.mjs', root))
 
+// Same DSH event contract as the standalone rabi-dsh-context fallback.
+const tracker = new URL('src/vendor/dsh-turn-tracker.mjs', root)
+const trackerHash = '1cf6d09cd4219d517e397f5d45561f0545b569e9cb9f2bb10b64fdb64da72839'
+if (process.env.RABI_AGENT_SDK_SOURCE_ROOT) {
+  const upstream = await readFile(resolve(process.env.RABI_AGENT_SDK_SOURCE_ROOT, 'lib/dsh-turn-tracker.mjs'))
+  if (sdkHash(upstream) !== trackerHash) throw new Error('DSH turn tracker does not match the SDK pin.')
+  await writeFile(tracker, upstream)
+}
+if (sdkHash(await readFile(tracker)) !== trackerHash) throw new Error('Refresh the DSH turn tracker from the pinned SDK.')
+await copyFile(tracker, new URL('lib/vendor/dsh-turn-tracker.mjs', root))
+
 await copyFile(new URL('src/native-hooks.js', root), new URL('lib/native-hooks.js', root))
 await copyFile(new URL('src/hook-context-cache.js', root), new URL('lib/hook-context-cache.js', root))
 await copyFile(new URL('src/host-control.js', root), new URL('lib/host-control.js', root))

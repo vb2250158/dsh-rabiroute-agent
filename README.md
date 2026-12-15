@@ -1,6 +1,6 @@
 [English](README_en.md)
 
-RabiRoute Agent `0.14.9` 候选在 DSH `0.3.0-rc.2` 上验证。
+RabiRoute Agent `0.14.10` 候选在 DSH `0.3.0-rc.2` 上验证。
 
 普通业务请求核对 Manager 的 `health.live=true` 与 `healthy` 或 `degraded` 状态。`requiredReady` 记录声明能力的齐备情况，目标接口负责判断本次请求所需的能力。
 
@@ -423,3 +423,7 @@ rc.2 文本通过公开 conversation.user.text Factory 渲染；旧宿主继续�
 本地直连的面板地址发现不请求 `/meta`，业务写入不再解析或附带身份围栏；不增加权限检查、重试或备用投递。
 
 两个钩子插件均支持协作时，由 dsh-rabiroute-agent 统一派发各生命周期事件。已登记的 Rabi Agent 实例与显式指定的桥接端点保留各自的传输路径。Manager 返回的工具拒绝和 Stop 续轮决定在原会话生效。
+
+## DSH Hook 分工
+
+加载 dsh-rabiroute-agent 0.14.10 后，原生 Hook 统一接收 SessionStart、UserPromptSubmit、PreToolUse、PostToolUse、AssistantProgress 和 Stop。伴随插件提供所选连接，原生入口不可用时才接管事件。下一步开始后才会在后台投递上一条公开过程文本，推理内容不会发送。最终回复由 Stop 上报。两种模式都使用持久会话 ID。计划摘要、计划材料和运行中会话通过原生插件注册的 DSH 提示词 Hook 读取缓存，各自保留开关，不额外发送生命周期请求。

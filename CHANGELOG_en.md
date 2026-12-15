@@ -1,4 +1,8 @@
-﻿## 0.14.9 (2026-12-15)
+﻿## 0.14.10 (2026-12-15)
+
+- Route all six lifecycle events through the native Hook. Restore background progress delivery on the default connection and prevent duplicate delivery when both plugins are active.
+
+## 0.14.9 (2026-12-15)
 
 - Inject the running Agent sessions from Rabi's cache with computer, adapter, state and active task; bounded by `maxInjectedSessions`. An unready or failed cache injects nothing and never triggers a scan.
 - Deduplicate Rabi Hook contexts by content so the same context is not appended again in one session; drop the standalone thread-discovery hint already covered by the tool description.

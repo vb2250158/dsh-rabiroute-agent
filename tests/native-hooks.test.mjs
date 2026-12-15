@@ -430,3 +430,41 @@ test('slow tools cannot outlive foreground permission checks or replay a late St
   assert.ok(performance.now() - stop < 1000)
   assert.equal(f.requests.filter(row => row.body.eventName === 'Stop').length, 1)
 })
+
+test('one native Hook publishes committed progress asynchronously and leaves final text to Stop', async t => {
+  for (const route of ['native', 'local', 'remote', 'legacy-remote']) {
+    const delivered = []
+    let release
+    const slow = new Promise(resolve => { release = resolve })
+    const respond = async input => {
+      delivered.push(input)
+      if (input.eventName === 'AssistantProgress') await slow
+      return {}
+    }
+    const f = await fixture(async input => ({ ok: true, statusCode: 200, body: JSON.stringify({ code: 0, data: await respond(input) }) }))
+    t.after(f.dispose)
+    const configured = route.endsWith('remote')
+    f.ctx.get = () => route === 'native' ? undefined : {
+      hasConfiguredRoute: () => configured, delegatesProgress: route !== 'legacy-remote', request: respond,
+    }
+    const emit = (type, data) => f.handlers.get('session/event')(f.session, { type, data: { turn: 1, ...data }, surfaceOp: 'append' })
+    const message = (step, id) => emit('assistant/message', { step, message: { id, role: 'assistant', content: [
+      { type: 'reasoning', text: 'hidden' }, { type: 'text', text: id },
+    ] } })
+    assert.equal(f.hooks.supportsAssistantProgress, true)
+    emit('turn/start', {})
+    message(1, 'public')
+    assert.equal(emit('step/start', { step: 2 }), undefined)
+    message(1, 'public')
+    emit('step/start', { step: 2 })
+    message(2, 'final')
+    await new Promise(resolve => setImmediate(resolve))
+    release()
+    await f.handlers.get('agent/turn-stopping')({ agent: f.agent, turn: 1 })
+    const expected = route === 'legacy-remote' ? [] : [['AssistantProgress', 'public']]
+    assert.deepEqual(delivered.map(v => [v.eventName, v.lastAssistantMessage]), [...expected, ['Stop', 'final']])
+    assert.ok(delivered.every(v => v.sessionId === f.session.id && v.turnId === '1'))
+    assert.equal(f.requests.length, configured ? 0 : 2)
+    assert.equal(f.injected.length, 0)
+  }
+})
