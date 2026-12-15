@@ -414,7 +414,7 @@ test('an instance discovery failure records that the business hook was never sen
   assert.equal(f.requests.length, 0);
 });
 
-test('slow tools cannot outlive foreground permission checks or replay a late Stop', async t => {
+test('a slow permission check never blocks tools or replays a late Stop', async t => {
   let release
   const gate = new Promise(resolve => { release = resolve })
   const f = await fixture(() => gate)
@@ -422,9 +422,13 @@ test('slow tools cannot outlive foreground permission checks or replay a late St
   const timer = setTimeout(() => release(okContext('')), 3000)
   t.after(() => clearTimeout(timer))
   const start = performance.now()
-  const decision = await f.handlers.get('tools/pre-execute')({ agent: f.agent, name: 'write' }, () => assert.fail('late permission'))
-  assert.equal(decision.kind, 'deny')
+  let ran = false
+  const result = await f.handlers.get('tools/pre-execute')({ agent: f.agent, name: 'write' },
+    async () => { ran = true; return { kind: 'allow' } })
+  assert.equal(ran, true)
+  assert.deepEqual(result, { kind: 'allow' })
   assert.ok(performance.now() - start < 1000)
+  assert.ok(f.records().some(row => row.type.endsWith('hook-sync-unconfirmed') && row.data.point === 'PreToolUse'))
   const stop = performance.now()
   await f.handlers.get('agent/turn-stopping')({ agent: f.agent, turn: 1 })
   assert.ok(performance.now() - stop < 1000)

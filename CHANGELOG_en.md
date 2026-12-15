@@ -1,4 +1,8 @@
-﻿## 0.14.10 (2026-12-15)
+﻿## 0.14.11 (2026-12-16)
+
+- A tool permission check that exceeds the foreground deadline now lets the tool proceed and records unconfirmed synchronization instead of blocking execution; a late decision is not applied retroactively.
+
+## 0.14.10 (2026-12-15)
 
 - Route all six lifecycle events through the native Hook. Restore background progress delivery on the default connection and prevent duplicate delivery when both plugins are active.
 
