@@ -1,3 +1,7 @@
+## 0.14.12 (2026-12-17)
+
+- Support DSH 0.3.0-rc.3. Tool permission timeouts block execution by default and record an unconfirmed check. Only explicit `allowOnToolCheckTimeout: true` retains the 0.14.11 timeout behavior.
+
 ﻿## 0.14.11 (2026-12-16)
 
 - A tool permission check that exceeds the foreground deadline now lets the tool proceed and records unconfirmed synchronization instead of blocking execution; a late decision is not applied retroactively.

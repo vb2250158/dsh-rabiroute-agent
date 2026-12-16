@@ -1,6 +1,8 @@
 [简体中文](README.md)
 
-RabiRoute Agent `0.14.10` is tested against DSH `0.3.0-rc.2`.
+Support DSH 0.3.0-rc.3. Tool permission timeouts block execution by default and record an unconfirmed check. Only explicit `allowOnToolCheckTimeout: true` retains the 0.14.11 timeout behavior.
+
+RabiRoute Agent `0.14.12` is tested against DSH `0.3.0-rc.3`.
 
 Ordinary requests require Manager `health.live=true` and a `healthy` or `degraded` state. `requiredReady` describes declared capability readiness. Each endpoint checks the capabilities needed for its operation.
 
@@ -79,7 +81,7 @@ From 0.13.38, hosts can opt in with `rabiAgentHooks.requireBinding(sessionId, ro
 
 Only confirmed, matching SessionStart context creates a full snapshot. Confirmed UserPromptSubmit context may add deltas. Session, persona, working directory and connection configuration isolate entries. Offline ordinary conversation uses a dated historical snapshot; a cold cache uses only existing conversation and never invents persona, memories or plans. Cache never grants tool permission or confirms current business state, delivery or completion. Explicit rejection, conflicts and unlink invalidate snapshots. No Host startup or queued write replay occurs.
 
-`hookContextCacheEnabled` defaults to true and still requires host opt-in. Full snapshots expire after `hookContextCacheMaxAgeMs` (default 86400000); deltas do not extend that lifetime. `hookContextCacheMaxBytes` defaults to 2097152 and `hookContextCacheMaxEntries` to 64; each entry holds at most 256 KiB and eight context segments. `hookContextForegroundMs` defaults to 350 ms and is capped at 600 ms. Conversation continues after that deadline while the original request retains its original timeout, without duplicate dispatch. A tool permission check that exceeds the foreground deadline lets the tool proceed and records unconfirmed synchronization; a late decision is not applied retroactively. `hookContextRetryMs` defaults to 15000 for demand-driven refresh on subsequent turns. Late Stop continuation applies only to the still-current, uncancelled turn. Unconfirmed synchronization is reported separately from business success.
+`hookContextCacheEnabled` defaults to true and still requires host opt-in. Full snapshots expire after `hookContextCacheMaxAgeMs` (default 86400000); deltas do not extend that lifetime. `hookContextCacheMaxBytes` defaults to 2097152 and `hookContextCacheMaxEntries` to 64; each entry holds at most 256 KiB and eight context segments. `hookContextForegroundMs` defaults to 350 ms and is capped at 600 ms. Conversation continues after that deadline while the original request retains its original timeout, without duplicate dispatch. A tool permission check that exceeds the foreground deadline blocks execution by default and records unconfirmed synchronization; a late decision is not applied retroactively. `hookContextRetryMs` defaults to 15000 for demand-driven refresh on subsequent turns. Late Stop continuation applies only to the still-current, uncancelled turn. Unconfirmed synchronization is reported separately from business success.
 
 Private snapshots default to `$DSH_HOME/plugins/dsh-rabiroute-agent/hook-context-cache.json`; `hookContextCacheFile` selects another private file. Exclude it from shared configuration, plugin packages and Git. Exclusive temporary files and atomic replacement protect writes; corrupt, oversized and linked files provide no recovery context. Additional ignorable `hook-cache-used` and `hook-sync-unconfirmed` diagnostics contain no raw snapshot. The host logs actual model-visible context as ordinary injected messages.
 

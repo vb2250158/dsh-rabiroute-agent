@@ -414,10 +414,22 @@ test('an instance discovery failure records that the business hook was never sen
   assert.equal(f.requests.length, 0);
 });
 
-test('a slow permission check never blocks tools or replays a late Stop', async t => {
+test('a timed out permission check prevents execution by default and records uncertainty', async t => {
   let release
   const gate = new Promise(resolve => { release = resolve })
   const f = await fixture(() => gate)
+  t.after(async () => { release(okContext('')); await f.dispose() })
+  const timer = setTimeout(() => release(okContext('')), 3000)
+  t.after(() => clearTimeout(timer))
+  const result = await f.handlers.get('tools/pre-execute')({ agent: f.agent, name: 'write' }, () => assert.fail('late permission'))
+  assert.equal(result.kind, 'deny')
+  assert.ok(f.records().some(row => row.type.endsWith('hook-sync-unconfirmed') && row.data.point === 'PreToolUse'))
+})
+
+test('explicit timeout opt-in continues without replaying late Stop', async t => {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const f = await fixture(() => gate, { config: { allowOnToolCheckTimeout: true } })
   t.after(async () => { release(okContext('')); await f.dispose() })
   const timer = setTimeout(() => release(okContext('')), 3000)
   t.after(() => clearTimeout(timer))

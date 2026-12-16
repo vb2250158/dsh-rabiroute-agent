@@ -221,14 +221,16 @@ export function installNativeHooks(ctx, config, dependencies = {}) {
     return task
   }
   // Bound only the foreground wait. Keep the original owner of late results;
-  // a permission check that misses the budget lets the tool proceed, and any
-  // late decision is recorded without being applied to it.
+  // a late decision never replays a skipped tool or changes a completed one.
   const foreground = async (agent, point, turn, signal, run) => {
     try { return await withinHook(signal, run) }
     catch (error) {
       if (!signal.aborted || shutdown.signal.aborted || signal.reason?.name !== 'TimeoutError') throw error
       append(agent.session, RECORD + 'sync-unconfirmed', { turn, point, uncertain: true })
-      if (point === 'PreToolUse') return {}
+      if (point === 'PreToolUse') {
+        if (config.allowOnToolCheckTimeout === true) return {}
+        return { toolDecision: { permissionDecision: 'deny', reason: 'Rabi 工具权限检查超时，未执行工具。' } }
+      }
       if (required.has(agent.session.id)) throw Object.assign(new Error('Rabi binding check exceeded the foreground budget'), { code: 'rabi/binding-context', uncertain: true })
       return {}
     }
