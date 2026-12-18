@@ -1,8 +1,8 @@
 [简体中文](README.md)
 
-Support DSH 0.3.0-rc.3. Tool permission timeouts block execution by default and record an unconfirmed check. Only explicit `allowOnToolCheckTimeout: true` retains the 0.14.11 timeout behavior.
+Support DSH 0.3.0-rc.4. Tool permission timeouts block execution by default and record an unconfirmed check. Only explicit `allowOnToolCheckTimeout: true` retains the 0.14.11 timeout behavior.
 
-RabiRoute Agent `0.14.12` is tested against DSH `0.3.0-rc.3`.
+RabiRoute Agent `0.14.13` is tested against DSH `0.3.0-rc.4`.
 
 Ordinary requests require Manager `health.live=true` and a `healthy` or `degraded` state. `requiredReady` describes declared capability readiness. Each endpoint checks the capabilities needed for its operation.
 
@@ -61,9 +61,9 @@ Rabi message cards use the host copy action. Original message timestamps remain 
 
 Local direct receipts omit identities that were not queried. Tool output schemas include the direct marker, Hook diagnostics and Manager rejection codes, allowing DS Bot to read Rabi personas. Failures and timeouts retain their actual outcomes without extra identity probes or replay. Update the adapter and restart DSH to apply this fix.
 
-## DSH rc.3 tool executor (0.13.41)
+## DSH tool executor
 
-The assistant and message-processing presets explicitly mount `@deepseek-ai/dsh-tool-registry-native` on DSH 0.3.0-rc.2. Catalog restrictions and final execution guards remain active. Custom compositions of `assistant-mode` or `message-mode` must also mount that registry in the same preset scope.
+The assistant and message-processing presets explicitly mount `@deepseek-ai/dsh-tool-registry-native` on DSH 0.3.0-rc.4. Catalog restrictions and final execution guards remain active. Custom compositions of `assistant-mode` or `message-mode` must also mount that registry in the same preset scope.
 
 ## Native DSH hooks (0.13.29)
 
@@ -172,7 +172,7 @@ Rabi owns messages, sessions and plans. DSH owns the picker and local tool enfor
 
 After installing a fixed Git revision, copy the installed package's two `presets/message-processing/` YAML files into the actual DSH Home's `.agent-presets/message-processing/`. Inspect an existing preset before changing it; do not overwrite user configuration. The preset references the package export `dsh-rabiroute-agent/message-mode` without copying runtime code. Alternatively append the installed package's `presets/` directory to `agent-presets.config.roots`, preserving existing roots and the default. Official discovery supplies the picker; select the mode for a new session. Sessions with recorded messages cannot switch presets. Missing Rabi tools or missing `tools.guard`, `tools.restrict` or `tools.presentAs` support fail mounting explicitly.
 
-Run `npm test`, then set `DSH_SOURCE_ROOT` to a DSH 0.3.0-rc.2 source checkout and run `node --test tests/message-mode.source-core.integration.mjs` for real tool-runtime scope, denial, Rabi forwarding and disposal checks. Manager receipts in that test are simulated; installation, visible UI and real business delivery require separate acceptance.
+Run `npm test`, then set `DSH_SOURCE_ROOT` to a DSH 0.3.0-rc.4 source checkout and run `node --test tests/message-mode.source-core.integration.mjs` for real tool-runtime scope, denial, Rabi forwarding and disposal checks. Manager receipts in that test are simulated; installation, visible UI and real business delivery require separate acceptance.
 
 ## Reply mini player (0.5.0)
 

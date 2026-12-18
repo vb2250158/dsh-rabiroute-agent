@@ -1,3 +1,7 @@
+## 0.14.13 (2026-12-19)
+
+- Support DSH 0.3.0-rc.4, Cordis 4.2.1 and Schemastery 3.20.1. Permission checks still block tools by default on timeout.
+
 ## 0.14.12 (2026-12-17)
 
 - Support DSH 0.3.0-rc.3. Tool permission timeouts block execution by default and record an unconfirmed check. Only explicit `allowOnToolCheckTimeout: true` retains the 0.14.11 timeout behavior.

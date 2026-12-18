@@ -1,7 +1,7 @@
 import nodeTest from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { internals, apply } from '../lib/index.js'
@@ -30,7 +30,10 @@ async function attachmentStore(t, config = {}) {
   const home = await mkdtemp(new URL('store-', artifacts).pathname.replace(/^\/(\w:)/, '$1'))
   const context = new Context()
   const store = new LocalAttachmentStore(context, { dshHome: home, ...config })
-  t.after(() => context.fiber.dispose())
+  t.after(async () => {
+    await context.fiber.dispose()
+    await rm(home, { recursive: true, force: true })
+  })
   return store
 }
 async function manager(t, payload, headers = {}, status = 200, binary = false) {
@@ -62,11 +65,19 @@ test('official host registers media unions and native execution returns the imag
   })
   const definition = tool(host.base, { resolveAttachments: () => store, resolveLlm: () => llm })
   const context = new Context()
-  t.after(() => context.fiber.dispose())
-  await context.plugin(SessionProjectionRegistry)
-  await context.plugin(SystemPrompt)
-  await context.plugin(Tools)
-  await context.plugin(NativeRegistry)
+  const storage = await mkdtemp(new URL('sessions-', artifacts).pathname.replace(/^\/(\w:)/, '$1'))
+  t.after(async () => {
+    await context.fiber.dispose()
+    await rm(storage, { recursive: true, force: true })
+  })
+  const persistence = await import(pathToFileURL(hostRoot + '/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js'))
+  const { PersistedSessionDataService } = await import(pathToFileURL(hostRoot + '/@deepseek-ai/dsh-session-data-persisted/lib/index.js'))
+  await context.plugin(persistence, { root: storage, compression: 'none' }).await()
+  await context.plugin(PersistedSessionDataService).await()
+  await context.plugin(SessionProjectionRegistry).await()
+  await context.plugin(SystemPrompt).await()
+  await context.plugin(Tools).await()
+  await context.plugin(NativeRegistry).await()
   const sourceSchema = definition.output.schema.properties.media.items.properties.source
   assert.equal(sourceSchema.oneOf.length, 2)
   const unsupported = structuredClone(definition.output.schema)
@@ -204,7 +215,7 @@ for (const metadata of [{}, { inputModalities: ['text'] }]) test(`official host 
 test('plugin registers the same three tools when optional attachment and LLM services are absent', () => {
   const definitions = []
   const context = { tools: { register: item => definitions.push(item) }, systemPrompt: { section() {} }, on() {}, effect: fn => fn(), provide() {}, inject(names, callback) { if (names.every(name => name in this)) callback(this) } }
-  assert.equal(apply(context, { planContextEnabled: false, planResourcesEnabled: false, agentHooksEnabled: false }).active, true)
+  assert.equal(apply(context, { planContextEnabled: false, planResourcesEnabled: false, agentHooksEnabled: false, runningSessionsEnabled: false }).active, true)
   assert.deepEqual(definitions.map(item => item.name), ['rabiroute_agent_threads', 'rabiroute_agent_send', 'rabiroute_manager_api'])
 })
 
