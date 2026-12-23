@@ -1,8 +1,6 @@
 [English](README_en.md)
 
-支持 DSH 0.3.0-rc.4。工具权限检查超时默认拒绝执行并记录未确认。仅在明确设置 `allowOnToolCheckTimeout: true` 时沿用 0.14.11 的超时放行策略。
-
-RabiRoute Agent `0.14.13` 候选在 DSH `0.3.0-rc.4` 上验证。
+RabiRoute Agent `0.14.14` 支持 DSH `0.4.0-alpha.1`。工具权限检查超时默认拒绝执行并记录未确认。仅在明确设置 `allowOnToolCheckTimeout: true` 时沿用 0.14.11 的超时放行策略。
 
 普通业务请求核对 Manager 的 `health.live=true` 与 `healthy` 或 `degraded` 状态。`requiredReady` 记录声明能力的齐备情况，目标接口负责判断本次请求所需的能力。
 

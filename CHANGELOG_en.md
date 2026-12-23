@@ -1,3 +1,7 @@
+## 0.14.14 (2026-12-23)
+
+- The plugin manifest now accepts DSH 0.4.0-alpha.1, Cordis 4.2.2-alpha.1, Schemastery 3.20.2-alpha.1. Previous version ranges remain in the manifest.
+
 ## 0.14.13 (2026-12-19)
 
 - Support DSH 0.3.0-rc.4, Cordis 4.2.1 and Schemastery 3.20.1. Permission checks still block tools by default on timeout.
