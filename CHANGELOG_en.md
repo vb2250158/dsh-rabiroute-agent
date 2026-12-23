@@ -1,3 +1,7 @@
+## 0.14.15 (2026-12-23)
+
+- The plugin manifest now accepts Cordis 4.2.2-alpha.3, Schemastery 3.20.2-alpha.3. Previous version ranges remain in the manifest.
+
 ## 0.14.14 (2026-12-23)
 
 - The plugin manifest now accepts DSH 0.4.0-alpha.1, Cordis 4.2.2-alpha.1, Schemastery 3.20.2-alpha.1. Previous version ranges remain in the manifest.

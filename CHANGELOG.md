@@ -1,3 +1,7 @@
+## 0.14.15 (2026-12-23)
+
+- 插件安装清单新增 Cordis 4.2.2-alpha.3、Schemastery 3.20.2-alpha.3，保留原版本范围。
+
 ## 0.14.14 (2026-12-23)
 
 - 插件安装清单新增 DSH 0.4.0-alpha.1、Cordis 4.2.2-alpha.1、Schemastery 3.20.2-alpha.1，保留原版本范围。
