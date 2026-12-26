@@ -1,3 +1,7 @@
+## 0.14.17 (2026-12-26)
+
+- Support DSH 0.4.0-alpha.2, Cordis 4.2.2-alpha.4 and Schemastery 3.20.2-alpha.4.
+
 ## 0.14.16 (2026-12-26)
 
 - Required live binding checks for session start and prompt submission share `requestTimeoutMs`. The companion enforces its per-request deadlines. Cancellation or unlinking ends the wait.

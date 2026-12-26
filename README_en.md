@@ -1,6 +1,6 @@
 [简体中文](README.md)
 
-RabiRoute Agent `0.14.15` supports DSH `0.4.0-alpha.1`. Tool permission timeouts block execution by default and record an unconfirmed check. Only explicit `allowOnToolCheckTimeout: true` retains the 0.14.11 timeout behavior.
+RabiRoute Agent `0.14.17` supports DSH `0.4.0-alpha.2`. Tool permission timeouts block execution by default and record an unconfirmed check. Only explicit `allowOnToolCheckTimeout: true` retains the 0.14.11 timeout behavior.
 
 Ordinary requests require Manager `health.live=true` and a `healthy` or `degraded` state. `requiredReady` describes declared capability readiness. Each endpoint checks the capabilities needed for its operation.
 

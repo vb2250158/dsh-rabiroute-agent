@@ -1,3 +1,7 @@
+## 0.14.17 (2026-12-26)
+
+- 支持 DSH 0.4.0-alpha.2、Cordis 4.2.2-alpha.4 和 Schemastery 3.20.2-alpha.4。
+
 ## 0.14.16 (2026-12-26)
 
 - DSH 需要实时核对角色绑定时，首次会话检查和提示词检查共用 `requestTimeoutMs`。Companion 继续应用单次请求期限，取消或解绑立即停止等待。

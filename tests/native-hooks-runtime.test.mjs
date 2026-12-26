@@ -54,7 +54,8 @@ test('the real DSH loop completes an offline cached reply and restores its exact
       })
     } })
     root.llm.registerAdapter(['fixture'], adapter)
-    const agent = await root.agentLoop.create(SessionId('native-hook-offline-fixture'), { provider: 'fixture', model: 'fixture' })
+    const handle = await root.agents.create({ sessionId: SessionId('native-hook-offline-fixture'), agentOptions: { provider: 'fixture', model: 'fixture' } })
+    const { agent } = handle
     hooks.requireBinding(agent.session.id, 'fixture', { allowCachedContext: true })
     for (const content of ['hello', 'reply while disconnected']) {
       agent.followup(createUserMessage({ content: [{ type: 'text', text: content }], source: { kind: 'user' } }))
@@ -67,7 +68,9 @@ test('the real DSH loop completes an offline cached reply and restores its exact
     assert.deepEqual({ modelCalls: adapter.requests.length, turns: events.filter(event => event.type === 'turn/end').map(event => event.data.reason.kind), requests, offlineNotice }, expected)
     assert.match(JSON.stringify(adapter.requests.at(-1).messages), /历史快照/)
     assert.equal(hooks.statusOf(agent.session.id).state, 'sync_unconfirmed')
-    await root.sessions.flush(agent.session); await root.fiber.dispose()
+    await root.sessions.flush(agent.session)
+    await handle.dispose()
+    await root.fiber.dispose()
     const reader = new Context()
     try {
       await reader.plugin(await load('@deepseek-ai/dsh-session-persistence-jsonl'), { root: storageRoot, compression: 'none' })
@@ -116,7 +119,8 @@ test('the real DSH loop admits both strict companion checks and records the fina
     root.tools.register(defineTool({ name: 'echo', description: 'fixture echo',
       parameters: { text: { type: 'string', required: true } }, output: { schema: { type: 'string' }, render: (_args, text) => [{ type: 'text', text }] },
       execute: async ({ text }) => text }))
-    const agent = await root.agentLoop.create(SessionId('native-hook-fixture'), { provider: 'fixture', model: 'fixture' })
+    const handle = await root.agents.create({ sessionId: SessionId('native-hook-fixture'), agentOptions: { provider: 'fixture', model: 'fixture' } })
+    const { agent } = handle
     hooks.requireBinding(agent.session.id, 'fixture')
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'hello' }], source: { kind: 'user' } }))
     await agent.whenIdle()
@@ -136,6 +140,7 @@ test('the real DSH loop admits both strict companion checks and records the fina
     assert.equal(records.length, 14)
     assert.ok(records.every(event => event.ignorable === true))
     await root.sessions.flush(agent.session)
+    await handle.dispose()
     await root.fiber.dispose()
     const reader = new Context()
     try {
