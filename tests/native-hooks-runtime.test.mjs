@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import { installNativeHooks } from '../lib/native-hooks.js'
 const profile = createRequire(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'profiles/web/package.json'))
 const load = async name => process.env.DSH_SOURCE_ROOT ? import(name) : profile(name)
@@ -85,10 +86,22 @@ test('the real DSH loop completes an offline cached reply and restores its exact
   }
 })
 
-test('built native hooks participate in the real DSH loop, preserve model context and record the final Stop', async () => {
+test('the real DSH loop admits both strict companion checks and records the final Stop', async () => {
   const root = new Context(), requests = [], adapter = new Adapter()
+  let hooks
   const storageRoot = await mkdtemp(join(tmpdir(), 'dsh-native-hook-persistence-'))
   root.provide('workingDirectory', { get: () => process.cwd(), ensure: async () => process.cwd() })
+  root.provide('rabiDshHookTransport', {
+    hasConfiguredRoute: () => true,
+    async request(input, { signal }) {
+      requests.push(input)
+      const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(800)])
+      if (input.turnId === '1' && ['SessionStart', 'UserPromptSubmit'].includes(input.eventName)) {
+        await delay(460, undefined, { signal: requestSignal })
+      }
+      return { binding: { roleId: 'fixture' }, ...(input.eventName === 'SessionStart' ? { additionalContext: 'fixture context' } : {}) }
+    },
+  })
   try {
     await root.plugin(await load('@deepseek-ai/dsh-session-persistence-jsonl'), { root: storageRoot, compression: 'none' }).await()
     await root.plugin((await load('@deepseek-ai/dsh-session-data-persisted')).PersistedSessionDataService).await()
@@ -97,17 +110,14 @@ test('built native hooks participate in the real DSH loop, preserve model contex
       await root.plugin(plugin.default ?? plugin, {}).await()
     }
     await root.plugin({ inject: ['sessionProjections', 'workingDirectory'], apply(ctx) {
-      installNativeHooks(ctx, {}, { request: async (_config, _path, options) => {
-        const body = JSON.parse(options.body); requests.push(body)
-        const data = body.eventName === 'SessionStart' ? { additionalContext: 'fixture context' } : {}
-        return { ok: true, statusCode: 200, body: JSON.stringify({ code: 0, data }) }
-      } })
+      hooks = installNativeHooks(ctx, { requestTimeoutMs: 3000 }, { request: () => assert.fail('companion is the sole route') })
     } })
     root.llm.registerAdapter(['fixture'], adapter)
     root.tools.register(defineTool({ name: 'echo', description: 'fixture echo',
       parameters: { text: { type: 'string', required: true } }, output: { schema: { type: 'string' }, render: (_args, text) => [{ type: 'text', text }] },
       execute: async ({ text }) => text }))
     const agent = await root.agentLoop.create(SessionId('native-hook-fixture'), { provider: 'fixture', model: 'fixture' })
+    hooks.requireBinding(agent.session.id, 'fixture')
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'hello' }], source: { kind: 'user' } }))
     await agent.whenIdle()
     await root.sessions.flush(agent.session)

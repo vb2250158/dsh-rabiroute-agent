@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { setTimeout as delay } from 'node:timers/promises'
 import { installNativeHooks } from '../src/native-hooks.js'
 const profile = createRequire(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'profiles/web/package.json'))
 const load = async name => process.env.DSH_SOURCE_ROOT ? import(name) : profile(name)
@@ -283,6 +284,102 @@ test('required persona bindings fail closed and retry SessionStart without switc
   } finally {await f.dispose()}
 })
 
+test('later strict turns wait for the live prompt even when the owner opts into disabled caching', async t => {
+  const f = await fixture(async (body, signal) => {
+    if (body.turnId === '2') await delay(850, undefined, { signal })
+    return okContext(body.prompt === 'hello' && body.turnId === '2' ? 'current binding context' : '')
+  }, { config: { hookContextCacheEnabled: false, requestTimeoutMs: 3000 } })
+  t.after(f.dispose)
+  f.hooks.requireBinding(f.session.id, 'fixture', { allowCachedContext: true })
+
+  await step(f)
+  const result = await step(f, 2)
+
+  assert.match(result.messages.at(-1).content[0].text, /current binding context/)
+  assert.deepEqual(f.requests.map(row => row.body.eventName), ['SessionStart', 'UserPromptSubmit', 'UserPromptSubmit'])
+  assert.ok(f.records().every(row => !row.type.endsWith('hook-cache-used') && !row.type.endsWith('hook-sync-unconfirmed')))
+})
+
+test('the strict admission deadline cancels transport and discards a late SessionStart without replay', async t => {
+  const reply = Promise.withResolvers()
+  const keepAlive = setTimeout(reply.resolve, 5000, okContext('late context'))
+  const f = await fixture(() => reply.promise, { config: { requestTimeoutMs: 1000 } })
+  t.after(async () => { clearTimeout(keepAlive); reply.resolve(okContext('late context')); await f.dispose() })
+  f.hooks.requireBinding(f.session.id, 'fixture')
+
+  await assert.rejects(step(f), { code: 'rabi/binding-context', uncertain: true })
+  assert.equal(f.requests.length, 1)
+  assert.equal(f.requests[0].signal.reason.name, 'TimeoutError')
+  assert.equal(f.records().find(row => row.type.endsWith('hook-invoked')).data.foregroundLimitMs, 1000)
+  assert.equal(f.records().filter(row => row.type.endsWith('hook-sync-unconfirmed')).length, 1)
+
+  reply.resolve(okContext('late context'))
+  await delay(0)
+  assert.equal(f.records().at(-1).data.outcome, 'failed')
+  assert.doesNotMatch(JSON.stringify(f.records()), /late context/)
+  assert.equal(f.requests.length, 1)
+})
+
+test('strict preparation receives the caller cancellation and cannot dispatch after it', async t => {
+  const caller = new AbortController()
+  const started = Promise.withResolvers()
+  const prepared = Promise.withResolvers()
+  const f = await fixture(() => assert.fail('cancelled preparation must never dispatch'))
+  t.after(async () => { prepared.resolve(); await f.dispose() })
+  f.hooks.requireBinding(f.session.id, 'fixture', { prepareContext(signal) {
+    started.resolve(signal)
+    return prepared.promise
+  } })
+
+  const result = step(f, 1, caller.signal)
+  const signal = await started.promise
+  const reason = new DOMException('Caller timed out', 'TimeoutError')
+  caller.abort(reason)
+  await assert.rejects(result, error => error === reason)
+  assert.equal(signal.reason, reason)
+  prepared.resolve()
+  await delay(0)
+  assert.equal(f.requests.length, 0)
+  assert.ok(f.records().every(row => !row.type.endsWith('hook-sync-unconfirmed')))
+})
+
+test('unlink cancels a strict check; a late result cannot be used for a replacement role', async t => {
+  const started = Promise.withResolvers()
+  const reply = Promise.withResolvers()
+  const f = await fixture((body, signal) => {
+    started.resolve(signal)
+    return body.turnId === '1' ? reply.promise : { ok: true, statusCode: 200, body: JSON.stringify({ code: 0,
+      data: { binding: { roleId: 'replacement' }, additionalContext: 'new role' } }) }
+  })
+  t.after(async () => { reply.resolve(okContext('old role')); await f.dispose() })
+  const unlink = f.hooks.requireBinding(f.session.id, 'fixture')
+
+  const result = step(f)
+  const signal = await started.promise
+  unlink({ forgetContext: true })
+  f.hooks.requireBinding(f.session.id, 'replacement')
+  await assert.rejects(result, /binding changed/)
+  assert.equal(signal.aborted, true)
+
+  reply.resolve(okContext('old role'))
+  const nextResult = await step(f, 2)
+  assert.equal(nextResult.messages.at(-1).content[0].text, 'new role')
+  assert.deepEqual(f.requests.map(row => row.body.eventName), ['SessionStart', 'SessionStart', 'UserPromptSubmit'])
+})
+
+test('unbound prompts keep the shared 800 ms foreground deadline and discard late context', async t => {
+  const reply = Promise.withResolvers()
+  const keepAlive = setTimeout(reply.resolve, 5000, okContext('late context'))
+  const f = await fixture(body => body.eventName === 'SessionStart' ? okContext('') : reply.promise)
+  t.after(async () => { clearTimeout(keepAlive); reply.resolve(okContext('late context')); await f.dispose() })
+
+  assert.deepEqual((await step(f)).messages, [])
+  assert.equal(f.requests.length, 2)
+  assert.ok(f.records().filter(row => row.type.endsWith('hook-invoked')).every(row => row.data.foregroundLimitMs === 800))
+  assert.equal(f.records().at(-1).data.point, 'UserPromptSubmit')
+  assert.equal(f.records().at(-1).type, 'plugin:dsh-rabiroute-agent/hook-sync-unconfirmed')
+})
+
 test('required binding rejects changed persona before tool execution and keeps independent owners', async () => {
   const f=await fixture(()=>({ok:true,statusCode:200,body:JSON.stringify({code:0,data:{binding:{roleId:'other'},additionalContext:'wrong persona'}})}))
   const first=f.hooks.requireBinding(f.session.id,'fixture'), second=f.hooks.requireBinding(f.session.id,'fixture')
@@ -402,6 +499,29 @@ test('an unresolved instance hook is never replayed against the local Manager', 
   assert.equal(f.requests.length, 0);
   assert.equal(f.records().at(-1).data.uncertain, true);
 });
+
+test('the companion deadline and live role verification still block a strict turn', async t => {
+  const f = await fixture(() => assert.fail('must not fall back to local Manager'), { config: { requestTimeoutMs: 3000 } })
+  t.after(f.dispose)
+  const points = []
+  f.ctx.get = name => name === 'rabiDshHookTransport' && {
+    hasConfiguredRoute: () => true,
+    async request(input, { signal }) {
+      points.push(input.eventName)
+      if (input.turnId === '1') {
+        await delay(1200, undefined, { signal: AbortSignal.any([signal, AbortSignal.timeout(800)]) })
+      }
+      return { binding: { roleId: 'different' }, additionalContext: 'foreign role' }
+    },
+  }
+  f.hooks.requireBinding(f.session.id, 'fixture')
+
+  await assert.rejects(step(f), { code: 'rabi/binding-context', uncertain: true })
+  await assert.rejects(step(f, 2), /binding changed/)
+  assert.deepEqual(points, ['SessionStart', 'SessionStart'])
+  assert.equal(f.requests.length, 0)
+  assert.ok(f.records().every(row => !row.type.endsWith('hook-cache-used')))
+})
 
 test('an instance discovery failure records that the business hook was never sent', async t => {
   const f = await fixture(() => assert.fail('must not replay on local Manager'));

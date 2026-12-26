@@ -81,6 +81,8 @@ DSH 日志保存 `plugin:dsh-rabiroute-agent/hook-invoked` 与 `hook-result` 记
 
 `hookContextCacheEnabled` 默认 true，但仍需宿主选择。完整快照有效期 `hookContextCacheMaxAgeMs` 默认 86400000 毫秒，增量不延长完整快照寿命；文件预算 `hookContextCacheMaxBytes` 默认 2097152 字节，`hookContextCacheMaxEntries` 默认 64，每项最多 256 KiB 与 8 段上下文。`hookContextForegroundMs` 默认 350 毫秒，前台最多等待 600 毫秒，超出后普通对话先继续，原请求保留到其原有超时，不重复派发；工具权限检查超时默认拒绝执行并记录未确认，迟到的权限决定不回溯生效；`hookContextRetryMs` 默认 15000 毫秒，在后续轮次按需重读。迟到的 Stop 继续决定仅适用于仍为当前轮次且未取消的会话。未确认同步独立报告，不冒充业务成功。
 
+宿主要求实时核对角色绑定时，`SessionStart` 与 `UserPromptSubmit` 共用 `requestTimeoutMs`，包括绑定准备。后续轮次的提示词检查使用同一预算规则。指定 Companion 线路时，单次请求仍由 Companion 限时和验证。取消、解绑、超时或校验失败都会中止该轮，保留原输入。未绑定轮次和工具权限检查继续使用 800 毫秒前台期限。
+
 快照包含私人上下文，默认保存在机器本地 `$DSH_HOME/plugins/dsh-rabiroute-agent/hook-context-cache.json`；可用 `hookContextCacheFile` 指定独立私有文件。不要将此文件纳入共享配置、插件包或 Git。写入采用独占临时文件与原子替换；损坏、超限或链接文件不用于恢复。`hook-cache-used`、`hook-sync-unconfirmed` 是额外的 ignorable 会话诊断事件，不携带原始快照正文；实际进入模型的文本仍由宿主消息日志保存。
 
 记录通过宿主传入会话的 `append()` 写入，并保留 `ignorable: true`；源码启动与构建版插件同时加载时，不跨模块调用 `Session` 私有方法。宿主须支持 `append()` 的 `ignorable` 选项。开发验收可设置 `DSH_TEST_SOURCE_ROOT` 为待测 harness 源码根目录，运行 `node --test tests/native-hooks-source-session.test.mjs`；测试使用源码会话、构建版插件和固定 Hook 回执快照，不调用真实 Manager。
