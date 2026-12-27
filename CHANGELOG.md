@@ -1,3 +1,7 @@
+## 0.14.18 (2026-12-26)
+
+- 支持 DSH 0.4.0-rc.1、Cordis 4.3.0 和 Schemastery 3.21.0。
+
 ## 0.14.17 (2026-12-26)
 
 - 支持 DSH 0.4.0-alpha.2、Cordis 4.2.2-alpha.4 和 Schemastery 3.20.2-alpha.4。
