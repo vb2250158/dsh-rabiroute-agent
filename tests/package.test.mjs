@@ -40,3 +40,20 @@ test('packaging keeps compiled entry and bilingual guides without obsolete modul
     }
   }
 })
+
+test('Host, lock and adapter peers retain the current source Web admission', async () => {
+  const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'))
+  const lock = JSON.parse((await readFile(new URL('package-lock.json', root), 'utf8')).replace(/^\uFEFF/, ''))
+  assert.deepEqual(lock.packages[''].peerDependencies, pkg.peerDependencies)
+  assert.deepEqual(lock.packages[''].engines, pkg.engines)
+  assert.equal(lock.version, pkg.version)
+  assert.ok(pkg.engines.dsh.split(' || ').includes('0.4.1-alpha.1'))
+  for (const [name, range] of Object.entries(pkg.peerDependencies)) {
+    const required = { '@deepseek-ai/cordis': '4.3.1-alpha.1', '@deepseek-ai/schemastery': '3.21.1-alpha.1' }[name] ?? '0.4.1-alpha.1'
+    assert.ok(range.split(' || ').includes(required), name)
+  }
+  for (const dir of ['src', 'lib']) {
+    const source = await readFile(new URL(dir + '/index.js', root), 'utf8')
+    assert.ok(source.includes("RABIROUTE_AGENT_PLUGIN_VERSION = '" + pkg.version + "'"))
+  }
+})

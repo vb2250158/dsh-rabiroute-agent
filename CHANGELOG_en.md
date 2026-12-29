@@ -1,3 +1,7 @@
+## 0.14.19 (2026-12-29)
+
+- Admit DSH 0.4.1-alpha.1, Cordis 4.3.1-alpha.1 and Schemastery 3.21.1-alpha.1 while retaining earlier version ranges.
+
 ## 0.14.18 (2026-12-26)
 
 - Support DSH 0.4.0-rc.1, Cordis 4.3.0 and Schemastery 3.21.0.
